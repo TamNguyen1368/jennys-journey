@@ -208,6 +208,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mn.off{opacity:.55}
 .linkbtn{display:block;margin:14px auto 0;font:800 14px Gilroy;color:var(--peach-ink);text-decoration:underline;min-height:44px}
 .src{display:flex;align-items:center;gap:4px;font:600 12px/1.3 Gilroy;color:var(--muted);margin-top:3px;flex-wrap:wrap}.src svg{width:16px;height:16px;flex:none}.src i{font-style:normal;color:#c2b3a6}
+.btn.sm{min-height:34px;border-radius:10px;padding-bottom:3px}.btn.sm>span{font-size:11.2px;padding:8px 10px;min-height:31px;border-radius:10px}
 .heroes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 4px}
 .heroes button{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:14px 8px 12px;font:800 17px Gilroy;display:flex;flex-direction:column;align-items:center;gap:6px;transition:transform .5s var(--spring)}
 .heroes button:active{transform:scale(.95);transition-duration:.09s}
@@ -271,10 +272,12 @@ const PATHS={
   A:{no:2,n:'Chuỗi trà sữa toàn quốc',short:'Chuỗi trà sữa',ic:'i-truck',col:'#ff7f32',d:'Xây kho Ahamove, mở chi nhánh ở 8 tỉnh thành. Tiệm mẹ thành bếp trung tâm: xe Ahamove tới lấy nguyên liệu chở đi các chi nhánh.'},
   B:{no:3,n:'Chuỗi đồ ăn nhanh: gà rán',short:'Chuỗi gà rán',ic:'i-fried',col:'#c62a22',d:'Lập trang trại gà: gà mái lấy trứng, gà thịt; thuê người làm thịt, xử lý rác thải; thuê mặt bằng mở cửa hàng gà rán, thuê người đứng chiên và bán. Quy mô lớn thì mua máy.'}};
 const PATH_LV=10,pathOK=()=>lvl()>=PATH_LV,xpFor=l=>40*(l-1)*(l-1);
+const curPath=()=>ORDER.find(x=>S.land&&S.land[x]),otherPath=k=>{const c=curPath();return !!c&&c!==k};
+const pathWhy=k=>!pathOK()?'Cần đạt cấp '+PATH_LV:otherPath(k)?'Đang theo Hướng '+PATHS[curPath()].no+' · chỉ chọn 1 hướng':'';
 const LANDS={garden:{n:'Đất mở rộng vườn',cost:800,x:-15.65,z:.35,w:4.8,d:9.8,d2:'Thêm 8 ô trồng trọt bên trái vườn',need:()=>S.shop,why:'Cần xây tiệm trà sữa trước'},
-  C:{n:'Đất xưởng trà · Hướng 1',cost:1500,x:-8.6,z:-8.4,w:9,d:4.6,need:()=>pathOK(),why:'Cần đạt cấp '+PATH_LV},
-  A:{n:'Đất kho Ahamove · Hướng 2',cost:1500,x:14.2,z:4.6,w:7,d:5,need:()=>pathOK(),why:'Cần đạt cấp '+PATH_LV},
-  B:{n:'Đất trang trại gà · Hướng 3',cost:1500,x:14.2,z:-5,w:7,d:7.5,need:()=>pathOK(),why:'Cần đạt cấp '+PATH_LV}};
+  C:{n:'Đất xưởng trà · Hướng 1',cost:1500,x:-8.6,z:-8.4,w:9,d:4.6,need:()=>pathOK()&&!otherPath('C'),get why(){return pathWhy('C')}},
+  A:{n:'Đất kho Ahamove · Hướng 2',cost:1500,x:14.2,z:4.6,w:7,d:5,need:()=>pathOK()&&!otherPath('A'),get why(){return pathWhy('A')}},
+  B:{n:'Đất trang trại gà · Hướng 3',cost:1500,x:14.2,z:-5,w:7,d:7.5,need:()=>pathOK()&&!otherPath('B'),get why(){return pathWhy('B')}}};
 const COW_T=10,CUP_PRICE=30,SHOP_COST=150,C2_COST=1200,MAXC=4,COLS=6,ROWS=4,NCELL=COLS*ROWS;
 const STAFF={
   farmer:{n:'Nông dân',d:'Đi gặt, chặt, nhổ và trồng lại các luống',cost:300,wage:25,ic:'i-team',max:()=>3},
@@ -747,7 +750,7 @@ function buy(cost){if(S.coins<0){toast('Tiệm đang nợ '+fmt(-S.coins)+' xu �
 const plotCost=()=>Math.round(30*Math.pow(1.4,Math.max(0,S.plots.length-3)));
 const cowCost=()=>Math.round(80*Math.pow(1.6,S.cows.length-1));
 const freeCell=()=>{const used=new Set(S.plots.map(p=>p.cell));for(let c=0;c<NCELL;c++)if(cellOpen(c)&&!used.has(c))return c;return -1};
-function buyLand(k){const L=LANDS[k];if(has(k))return;if(!L.need())return toast(L.why);if(!buy(L.cost))return;S.land[k]=true;
+function buyLand(k){const L=LANDS[k];if(has(k))return;if(!L.need())return toast(k!=='garden'&&otherPath(k)?'Mỗi người chỉ chọn 1 hướng. Muốn đổi, vào Kho → Bán tài sản hướng hiện tại.':L.why);if(!buy(L.cost))return;S.land[k]=true;
   if(k==='C'){genOffers();S.ex=freshEx();}if(k==='B')S.ff=freshFf();
   if(k!=='garden'){buildPathK(k);genMissions();toast('Đã mua đất · bắt đầu Hướng '+PATHS[k].no+': '+PATHS[k].n);focus('l'+k)}else{toast('Đã mở rộng vườn thêm 8 ô')}
   gainXp(50);closeSheet();mark()}
@@ -975,8 +978,8 @@ const back=(to,lb)=>`<button class="back" data-sheet="${to}">‹ ${lb}</button>`
 const L3=[['Thương hiệu riêng','Đặt tên, logo, bao bì cho sản phẩm của bạn'],['Nhượng quyền','Người chơi khác mở tiệm mang thương hiệu của bạn'],['Sàn giao dịch','Mua bán nguyên liệu với người chơi khác'],['Chủ phố','Bảng xếp hạng theo tỉnh, quà thật lớn hơn']];
 const layer3=()=>`<h3 class="sec">Lớp 3 <small>${fmt(S.xp)}/${fmt(GOAL_PTS)} điểm · chưa mở</small></h3><div class="bar" style="margin-bottom:8px"><b style="width:${Math.min(100,S.xp/GOAL_PTS*100)}%"></b></div><div class="dim">${L3.map(x=>card('i-star',x[0],x[1],'Sắp mở')).join('')}</div>`;
 function pathCard(k){const p=PATHS[k],[a,b]=prog(k),on=has(k),L=LANDS[k];
-  return `<div class="gift ${on||pathOK()?'':'dim'}"><div class="tk" style="background:${p.col}">${ic(p.ic)}<div><b style="color:#fff">${p.n}</b><span style="color:#fff">Hướng ${p.no} · ${a}/${b} bước</span></div></div><div class="bd"><div class="bar" style="margin-bottom:10px"><b style="width:${a/b*100}%"></b></div>
-  ${on?`<button class="btn big navy" data-sheet="exp${k}"><span>Mở Hướng ${p.no}</span></button>`:`<p style="color:var(--muted);font-weight:600;margin-bottom:10px">${p.d}</p>${btn('land',pathOK()?'Mua đất · '+fmt(L.cost)+' xu':L.why+' · hiện cấp '+lvl(),pathOK()&&S.coins>=L.cost,`data-k="${k}"`,'big')}`}</div></div>`}
+  return `<div class="gift ${on||L.need()?'':'dim'}"><div class="tk" style="background:${p.col}">${ic(p.ic)}<div><b style="color:#fff">${p.n}</b><span style="color:#fff">Hướng ${p.no} · ${a}/${b} bước</span></div></div><div class="bd"><div class="bar" style="margin-bottom:10px"><b style="width:${a/b*100}%"></b></div>
+  ${on?`<button class="btn big navy" data-sheet="exp${k}"><span>Mở Hướng ${p.no}</span></button>`:`<p style="color:var(--muted);font-weight:600;margin-bottom:10px">${p.d}</p>${btn('land',L.need()?'Mua đất · '+fmt(L.cost)+' xu':L.why+(pathOK()?'':' · hiện cấp '+lvl()),L.need()&&S.coins>=L.cost,`data-k="${k}"`,'big')}`}</div></div>`}
 let sheetKind=null;
 const VIEWS={
  market:()=>{const ks=Object.keys(ITEMS).filter(itemOn),combo=(o)=>Object.entries(MENU[o].need).reduce((a,[k,v])=>a+bp(k)*v,0);
@@ -1006,12 +1009,12 @@ const VIEWS={
   <p class="sign">Thương con,<br>Ba mẹ</p><p class="ps">T.B. Đất nhỏ thôi, nhưng đừng để nó trống nha con.</p></div>
   <button class="btn big" data-close><span>Con bắt đầu đây</span></button>
   <button class="btn big navy" data-a="life" style="margin-top:10px"><span>Cột mốc cuộc đời</span></button>`},
- journey:()=>`<h2>Hành trình kinh doanh</h2><p>Lớp 1 là tiệm trà sữa. Lớp 2 có 3 hướng, mở khi đạt cấp ${PATH_LV}, mỗi hướng trên một khu đất riêng, làm được cả 3. Lớp 3 mở khi đạt ${fmt(GOAL_PTS)} điểm.</p>
+ journey:()=>`<h2>Hành trình kinh doanh</h2><p>Lớp 1 là tiệm trà sữa. Lớp 2 có 3 hướng, mở khi đạt cấp ${PATH_LV}, mỗi người <b>chỉ chọn 1 hướng</b>. Muốn đổi hướng phải bán tài sản hướng cũ. Lớp 3 mở khi đạt ${fmt(GOAL_PTS)} điểm.</p>
   <h3 class="sec">Lớp 1 · Tiệm trà sữa <small>${stepsL1().filter(x=>x[0]).length}/5</small></h3><div class="road">${stepsL1().map((s,i)=>step(s[0],i+1,s[1])).join('')}</div>
   <h3 class="sec">Lớp 2 · Ba hướng mở rộng <small>${pathOK()?'đã mở khóa':'mở khi đạt cấp '+PATH_LV+' · hiện cấp '+lvl()}</small></h3>${ORDER.map(pathCard).join('')}${layer3()}`,
  store:()=>`<h2>Kho hàng</h2><p>Bán thô thì rẻ. Dùng nguyên liệu làm món sẽ lời hơn. Thiếu nguyên liệu thì mua ở chợ.</p><button class="btn big" data-a="goMarket" style="margin-bottom:12px"><span>Ra chợ mua nguyên liệu</span></button>
   <div class="stock">${Object.keys(ITEMS).filter(itemOn).map(k=>`<div>${ic(ITEMS[k].ic)}<b>${S.inv[k]}</b><small>${ITEMS[k].n}</small></div>`).join('')}<div>${ic('i-cup')}<b>${S.cups}</b><small>Món đã bán</small></div></div>
-  <h3 class="sec">Bán ra chợ <small>bán một phần, giữ lại phần còn dùng</small></h3>${Object.keys(ITEMS).filter(itemOn).map(k=>{const n=S.inv[k],p=ITEMS[k].price;return card(ITEMS[k].ic,ITEMS[k].n+' · kho '+n,p+' xu mỗi món'+srcHint(k),'',`<div style="display:flex;flex-direction:column;gap:6px">${btn('sell','Bán 1 · '+p,n>=1,`data-k="${k}" data-i="1"`)}${btn('sell','Bán 5 · '+p*5,n>=5,`data-k="${k}" data-i="5"`)}${btn('sell','Bán hết '+n,n>0,`data-k="${k}" data-i="0"`,'navy')}</div>`)}).join('')}
+  <h3 class="sec">Bán ra chợ <small>bán một phần, giữ lại phần còn dùng</small></h3>${Object.keys(ITEMS).filter(itemOn).map(k=>{const n=S.inv[k],p=ITEMS[k].price;return card(ITEMS[k].ic,ITEMS[k].n+' · kho '+n,p+' xu mỗi món'+srcHint(k),'',`<div style="display:flex;flex-direction:column;gap:6px">${btn('sell','Bán 1 · '+p,n>=1,`data-k="${k}" data-i="1"`,'sm')}${btn('sell','Bán 5 · '+p*5,n>=5,`data-k="${k}" data-i="5"`,'sm')}${btn('sell','Bán hết '+n,n>0,`data-k="${k}" data-i="0"`,'navy sm')}</div>`)}).join('')}
   <button class="btn navy big" data-sheet="assets" style="margin-top:6px"><span>Bán tài sản, chuyển đổi kinh doanh</span></button>`,
  build:()=>`<h2>Xây dựng & đất đai</h2><p>Mở rộng vườn, chuồng, tiệm và mua đất trống trên bản đồ.</p>
   <button class="btn navy big" data-a="editOn" style="margin-bottom:12px"><span>Sắp xếp lại vườn</span></button>
@@ -1029,7 +1032,7 @@ const VIEWS={
   ${S.bills.length?card('i-tax','Nộp thuế & hóa đơn',`Hạn: hết ngày ${S.day}. Quá hạn bị cưỡng chế +30%`,fmt(owed())+' xu',btn('openBills','Nộp',true,'','navy')):card('i-star','Không nợ hóa đơn',`Chuỗi nộp đúng hạn: ${S.streak} ngày · cứ 3 ngày thưởng 50 xu`)}
   ${has('C')?card('i-book','Bài tiếng Anh hôm nay',S.ex.quiz&&S.ex.quiz.day===S.day&&S.ex.quiz.i>=3?'Đã học xong · mai học tiếp':'3 câu tiếng Anh thương mại','',`<button class="btn navy" data-sheet="eng"><span>Học</span></button>`):''}
   ${S.missions.map((m,i)=>{const v=Math.min(S.ds[m.k]||0,m.v),done=v>=m.v;return `<div class="card"><div class="ic">${ic(m.ok?'i-star':'i-tax')}</div><div class="tx"><b>${m.n} ${fmt(m.v)}</b><div class="bar" style="margin:6px 0 2px"><b style="width:${v/m.v*100}%"></b></div><span>${fmt(v)}/${fmt(m.v)}</span> <span class="chip">+${m.r} xu</span></div>${btn('claim',m.ok?'Đã nhận':'Nhận',done&&!m.ok,`data-i="${i}"`,'navy')}</div>`}).join('')}
-  <h3 class="sec">Kế hoạch kinh doanh</h3>${pathOK()?'':`<div class="card"><div class="ic">${ic('i-star')}</div><div class="tx"><b>Mở 3 hướng kinh doanh khi đạt cấp ${PATH_LV}</b><span>Hiện cấp ${lvl()} · ${fmt(S.xp)}/${fmt(xpFor(PATH_LV))} điểm</span><div class="bar" style="margin-top:6px"><b style="width:${Math.min(100,S.xp/xpFor(PATH_LV)*100)}%"></b></div></div></div>`}${ORDER.map(k=>{const [a,b]=prog(k),nx=stepsOf(k).find(x=>!x[0]);return card(PATHS[k].ic,'Hướng '+PATHS[k].no+' · '+PATHS[k].short+' · '+a+'/'+b,has(k)?'Tiếp theo: '+(nx?nx[1]:'đã xong'):(pathOK()?'Mua đất để bắt đầu':'Mở khi đạt cấp '+PATH_LV),'',`<button class="btn navy" data-sheet="${has(k)?'exp'+k:'journey'}"><span>Xem</span></button>`,has(k)?'':'dim')}).join('')}
+  <h3 class="sec">Kế hoạch kinh doanh</h3>${pathOK()?'':`<div class="card"><div class="ic">${ic('i-star')}</div><div class="tx"><b>Mở 3 hướng kinh doanh khi đạt cấp ${PATH_LV}</b><span>Hiện cấp ${lvl()} · ${fmt(S.xp)}/${fmt(xpFor(PATH_LV))} điểm</span><div class="bar" style="margin-top:6px"><b style="width:${Math.min(100,S.xp/xpFor(PATH_LV)*100)}%"></b></div></div></div>`}${ORDER.map(k=>{const [a,b]=prog(k),nx=stepsOf(k).find(x=>!x[0]);return card(PATHS[k].ic,'Hướng '+PATHS[k].no+' · '+PATHS[k].short+' · '+a+'/'+b,has(k)?'Tiếp theo: '+(nx?nx[1]:'đã xong'):(!pathOK()?'Mở khi đạt cấp '+PATH_LV:curPath()?'Bạn đang theo Hướng '+PATHS[curPath()].no+' · chỉ chọn 1 hướng':'Chọn 1 trong 3 hướng · mua đất để bắt đầu'),'',`<button class="btn navy" data-sheet="${has(k)?'exp'+k:'journey'}"><span>Xem</span></button>`,has(k)?'':'dim')}).join('')}
   <p class="note">Bản thử: 1 ngày trong game = ${DAY_LEN/60} phút. Bản thật: 1 ngày lịch.</p>`,
  gift:()=>{const st=fsState(),pc=Math.min(100,Math.max(0,S.coins/FS_COST*100));
   return `${back('letter','Lá thư')}<h2>Đổi quà thật</h2><p>Xu kiếm từ tiệm đổi được ưu đãi đặt đồ ăn thật. Chỉ đổi khi tiệm không nợ thuế hay hóa đơn.</p>
@@ -1094,7 +1097,7 @@ const VIEWS={
   ${S.offers.map((o,i)=>card('i-globe',`${o.c} · ${o.q} trà khô`,`Hạn ${o.days} ngày · tàu ${o.tr||2} ngày${o.en?' · tiếng Anh '+o.en:''}${o.rep?' · uy tín '+o.rep:''}`,'+'+fmt(o.r)+' xu',btn('offer','Ký',!c&&S.rep>=o.rep&&engLv()>=(o.en||0),`data-i="${i}"`),!c&&S.rep>=o.rep&&engLv()>=(o.en||0)?'':'dim')).join('')}`}
 };
 VIEWS.exp=()=>VIEWS.journey();
-function landSheet(k){const L=LANDS[k];openSheet('land',`<h2>${L.n}</h2><p>${k==='garden'?L.d2+'. Kéo luống sang ô mới bằng nút Sắp xếp vườn.':PATHS[k].d}</p>${card('i-farm','Giá đất',L.need()?'Mua xong là bắt đầu hướng này ngay. Làm được cả 3 hướng, mỗi hướng một khu đất.':L.why,fmt(L.cost)+' xu')}${btn('land',L.need()?'Mua đất · '+fmt(L.cost)+' xu':L.why,L.need()&&S.coins>=L.cost,`data-k="${k}"`,'big')}<button class="alt" data-close>Để sau</button>`)}
+function landSheet(k){const L=LANDS[k];openSheet('land',`<h2>${L.n}</h2><p>${k==='garden'?L.d2+'. Kéo luống sang ô mới bằng nút Sắp xếp vườn.':PATHS[k].d}</p>${card('i-farm','Giá đất',L.need()?'Mua xong là bắt đầu hướng này ngay. Mỗi người chỉ theo 1 hướng, muốn đổi phải bán tài sản hướng cũ.':L.why,fmt(L.cost)+' xu')}${btn('land',L.need()?'Mua đất · '+fmt(L.cost)+' xu':L.why,L.need()&&S.coins>=L.cost,`data-k="${k}"`,'big')}<button class="alt" data-close>Để sau</button>`)}
 function sellAsk(k){openSheet('ask',`<h2>Bán toàn bộ Hướng ${PATHS[k].no}?</h2><p>Bạn thu về ${fmt(pathValue(k))} xu (${Math.round(RESALE*100)}% giá trị đầu tư và hàng tồn). Nhân viên của hướng này sẽ nghỉ, tiến độ hướng này về 0. Có thể mua đất làm lại sau.</p>${btn('sellPath','Bán và chuyển đổi',true,`data-k="${k}"`,'big navy')}<button class="alt" data-close>Giữ lại</button>`)}
 function sheetHTML(h){return `<div class="grab"></div>${h}`}
 function openSheet(k,html){closeSheet();sheetKind=k;const s=document.createElement('div');s.className='scrim';s.id='scrim';
