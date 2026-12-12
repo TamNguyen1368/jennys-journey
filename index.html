@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Jenny's Journey</title>
+<meta name="claude:search" content="Jenny's Journey – game 3D khởi nghiệp từ mảnh vườn nhỏ đến tiệm trà sữa: cô chủ hoặc cậu chủ đi lại trong thế giới 3D low-poly để trồng trà, chặt mía, vắt sữa bò, rồi pha trà sữa bán cho khách xếp hàng. Thuê nhân viên, đóng thuế và BHXH mỗi ngày, sắp xếp lại vườn, rồi chọn hướng mở rộng: xuất khẩu trà (học tiếng Anh, đồn điền Pleiku, xuất tàu biển), chuỗi trà sữa toàn quốc, hoặc chuỗi gà rán với trang trại gà, sơ chế, xử lý rác và cửa hàng riêng. Tích xu đổi mã freeship. Giống game tycoon isometric như Hay Day.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/* VOICE: vui, ấm như một góc phố Việt — game tycoon isometric mobile
+   IDEA: mảnh vườn sau nhà lớn dần thành tiệm trà sữa đầu ngõ
+   PICTURE: thế giới 3D low-poly toàn màn hình, nhân vật đi lại, bóng đổ mềm
+   COLOUR+TYPE: nền #FFF8F1, cam #F55F00 nút, navy #16264A nút chốt, xanh #42BE65 chỉ cho tiến độ; Gilroy 500–800
+   LAYOUT: canvas 3D phủ màn, HUD nổi phía trên, kho + dock phía dưới, sheet trượt lên */
+@font-face{font-family:Gilroy;src:url(gilroy-500.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:Gilroy;src:url(gilroy-600.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:Gilroy;src:url(gilroy-700.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Gilroy;src:url(gilroy-800.woff2) format('woff2');font-weight:800;font-display:swap}
+:root{color-scheme:light;--bg:#fff8f1;--card:#fff;--card2:#fff3e6;--ink:#16264a;--muted:#6a5b52;--line:#f1e2d3;--pri:#f55f00;--pri-b:#b84a06;--brand:#ff7f32;--navy:#16264a;--navy-b:#0b1734;--prog:#42be65;--peach:#fff3eb;--peach-ink:#8e3c00;--danger:#d6392c;--danger-t:#fde7e4;--ok:#17874a;--ok-t:#e4f6ea;--warn-t:#fff1c2;--warn-ink:#8a5a00;--sh:0 1px 2px #783c140f,0 8px 20px #783c141a;--spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#cfe0f5}
+body{color:var(--ink);font:500 15px/1.45 Gilroy,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;touch-action:none}
+#cv{display:block;width:100%;height:100%;cursor:grab}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;will-change:transform;white-space:nowrap}
+.mb{width:46px;height:8px;border-radius:99px;background:#fff;box-shadow:0 2px 6px #16264a33;overflow:hidden;padding:1.5px}
+.mb>b{display:block;height:100%;border-radius:99px;background:var(--prog)}
+.bub{width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 4px 12px #16264a40;animation:bob 1s ease-in-out infinite alternate;position:relative}
+.bub::after{content:"";position:absolute;bottom:-5px;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.bub svg{width:26px;height:26px}
+@keyframes bob{to{transform:translateY(-6px)}}
+.tag{background:var(--navy);color:#fff;font:800 12px/1 Gilroy;padding:5px 9px;border-radius:999px;box-shadow:0 2px 6px #16264a40}
+.tag.o{background:#fff;color:var(--peach-ink)}
+.ord{display:flex;align-items:center;gap:3px;background:#fff;border-radius:999px;padding:3px 7px 3px 4px;box-shadow:0 2px 6px #16264a40;margin:0 auto 4px;width:max-content;font:800 11px Gilroy}.ord svg{width:20px;height:20px}
+.lbc{display:flex;flex-direction:column;align-items:center}
+.tag.sell{background:var(--pri);font-size:14px;padding:8px 12px;animation:bob .8s ease-in-out infinite alternate}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:100;font:800 20px Gilroy;color:var(--ink);text-align:center}
+#load small{display:block;font:600 14px Gilroy;color:var(--muted);margin-top:6px}
+</style>
+<div id="stage"><canvas id="cv"></canvas><div id="labels"></div></div>
+<div id="load"><div>Jenny's Journey<small>Đang dựng vườn trà, chuồng bò và tiệm trà sữa…</small></div></div>
+
+<style>
+.top{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0;pointer-events:none;z-index:10}
+.top>*{pointer-events:auto}
+.hud{display:flex;gap:6px;align-items:center}
+.pill{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:999px;padding:5px 11px 5px 5px;box-shadow:var(--sh);font-weight:800;font-size:15px;white-space:nowrap}
+.pill i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff}
+.coin{background:radial-gradient(circle at 35% 30%,#ffe08a,#f2b632 60%,#c98a0b);color:#8a5a00!important}
+.lv{background:var(--navy)}.rep{background:var(--brand)}
+.hud .sp{flex:1}
+.lvp{position:relative;padding-bottom:9px;cursor:pointer}.lvp small{font:700 11px Gilroy;color:var(--muted);margin-left:2px}
+.lvbar{position:absolute;left:32px;right:10px;bottom:4px;height:4px;border-radius:2px;background:#efe3d6;overflow:hidden}.lvbar b{display:block;height:100%;background:var(--prog);width:0;transition:width .3s var(--ease)}
+.xpf{position:fixed;z-index:65;pointer-events:none;font:800 13px Gilroy;color:var(--ok);background:#fff;border-radius:999px;padding:3px 8px;box-shadow:var(--sh);animation:xpf .9s var(--ease) forwards;white-space:nowrap}
+@keyframes xpf{to{transform:translateY(22px);opacity:0}}
+.lvbig{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:20px;padding:16px;box-shadow:var(--sh);margin-bottom:12px}.lvbig .n{width:64px;height:64px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font:800 26px Gilroy;flex:none}
+.lvbig b{font:800 18px Gilroy;display:block}.lvbig span{font:600 13px Gilroy;color:var(--muted)}
+.xptab{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:var(--sh);margin-bottom:12px;font:600 14px Gilroy}.xptab td{padding:9px 12px;border-bottom:1px dashed var(--line)}.xptab td:last-child{text-align:right;font-weight:800;white-space:nowrap;color:var(--ok)}.xptab tr:last-child td{border:0}
+.me{width:38px;height:38px;border-radius:50%;background:var(--navy);color:#fff;font:800 16px Gilroy;box-shadow:var(--sh);flex:none}
+.goal{cursor:pointer}
+.pp{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}.pp span{font:700 11px/1 Gilroy;padding:5px 7px;border-radius:999px;background:var(--peach);color:var(--peach-ink);white-space:nowrap}.pp span.off{background:#f1ece6;color:#a89a8f}
+.clock{background:var(--card);border-radius:14px;padding:5px 10px;box-shadow:var(--sh);font:700 12px/1.2 Gilroy;color:var(--muted);text-align:right;white-space:nowrap}
+.clock b{display:block;color:var(--ink);font-size:14px}
+.goal{margin-top:8px;background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:9px 12px 10px}
+.goal small{font:700 11px/1.3 Gilroy;color:var(--muted)}
+.goal h3{font:800 14px/1.3 Gilroy;margin:1px 0 6px}
+.bar{height:7px;border-radius:99px;background:#efe3d6;overflow:hidden}
+.bar>b{display:block;height:100%;background:var(--prog);border-radius:99px;transition:width .3s var(--ease)}
+.banner{margin-top:8px;border-radius:12px;padding:8px 8px 8px 12px;font-weight:700;font-size:13px;display:flex;gap:8px;align-items:center;box-shadow:var(--sh)}
+.banner.bad{background:var(--danger-t);color:#b3261e}.banner.warn{background:var(--warn-t);color:var(--warn-ink)}
+.banner button{margin-left:auto;background:var(--navy);color:#fff;border-radius:999px;padding:8px 14px;font-weight:800;white-space:nowrap;min-height:36px}
+.chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;white-space:nowrap;position:relative;background:#ffffffe6;border-radius:999px;padding:7px 12px;font:700 13px Gilroy;box-shadow:var(--sh);min-height:34px;transition:transform .5s var(--spring)}
+.chips button:active{transform:scale(.92);transition-duration:.09s}
+.chips button.on{background:var(--navy);color:#fff}.chips button.hot::after{content:"";position:absolute;top:3px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
+.hint{margin-top:8px;background:var(--navy);color:#fff;border-radius:12px;padding:9px 12px;font:700 13px/1.35 Gilroy;box-shadow:var(--sh)}
+</style>
+<div class="top">
+  <div class="hud">
+    <div class="pill"><i class="coin">xu</i><span id="hCoins">0</span></div>
+    <button class="pill lvp" id="hLvBtn" data-sheet="level" aria-label="Cấp và điểm"><i class="lv">Lv</i><span id="hLv">1</span><small id="hPts">0 điểm</small><b class="lvbar"><b id="hLvBar"></b></b></button>
+    <div class="pill" title="Uy tín tiệm"><i class="rep">★</i><span id="hRep">60</span></div>
+    <div class="sp"></div>
+    <button class="me" id="hMe" data-a="acct" aria-label="Tài khoản">?</button>
+    <div class="clock"><b id="hDay">Ngày 1</b><span id="hTime">06:00</span></div>
+  </div>
+  <div class="goal" id="goal"></div>
+  <div id="banners"></div>
+  <div class="chips" id="chips"></div><div id="hint"></div>
+</div>
+
+<style>
+.bot{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;z-index:10;pointer-events:none;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))}
+.bot>*{pointer-events:auto}
+.inv{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:8px}
+.inv div{background:#ffffffeb;border-radius:999px;box-shadow:var(--sh);padding:4px 10px 4px 5px;display:flex;align-items:center;gap:4px;font:800 14px Gilroy}
+.inv svg{width:22px;height:22px}
+.dock{background:var(--card);border-radius:22px;box-shadow:0 -6px 24px #16264a26;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px}
+.dk{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:54px;font:700 11.5px/1.2 Gilroy;text-align:center;color:var(--ink);border-radius:16px;position:relative;transition:transform .5s var(--spring)}
+.dk:active{transform:scale(.92);transition-duration:.09s}
+.dk svg{width:28px;height:28px}
+.dk .dot{position:absolute;top:3px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font:800 11px/18px Gilroy;padding:0 5px}
+</style>
+<div class="bot">
+  <div class="inv" id="inv"></div>
+  <nav class="dock" id="dock"></nav>
+</div>
+
+<style>
+.fly{position:fixed;z-index:60;pointer-events:none;font:800 16px Gilroy;color:var(--peach-ink);background:#fff;padding:4px 10px;border-radius:999px;box-shadow:var(--sh);animation:fly 1.1s var(--ease) forwards;white-space:nowrap;transform:translate(-50%,-100%)}
+.fly.bad{color:#b3261e}
+@keyframes fly{to{transform:translate(-50%,-180%) scale(1.08);opacity:0}}
+.toast{position:fixed;left:50%;top:calc(150px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:70;background:var(--navy);color:#fff;border-radius:14px;padding:10px 16px;font:700 14px Gilroy;box-shadow:var(--sh);animation:tin .3s var(--ease);max-width:min(420px,92vw);width:max-content;text-align:center}
+@keyframes tin{from{transform:translate(-50%,-12px);opacity:0}}
+.scrim{position:fixed;inset:0;background:#16264a66;z-index:80;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:480px;max-height:78dvh;overflow-y:auto;border-radius:28px 28px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px #16264a29;animation:up .35s var(--ease)}
+@keyframes up{from{transform:translateY(100%)}}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:#e5d3c4;margin:0 auto 12px}
+.sheet h2{font:800 22px/1.2 Gilroy;margin-bottom:4px}
+.sheet>p,.sheet .lead{color:var(--muted);font-weight:600;margin-bottom:12px}
+.sec{font:800 16px/1.25 Gilroy;margin:16px 2px 8px;display:flex;align-items:baseline;gap:8px}
+.sec small{font:600 12px Gilroy;color:var(--muted)}
+.card{background:var(--card);border-radius:18px;box-shadow:var(--sh);padding:12px;display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.card .ic{width:50px;height:50px;flex:none;border-radius:14px;background:var(--card2);display:grid;place-items:center}
+.card .ic svg{width:40px;height:40px}
+.card .tx{flex:1}
+.card .tx b{font:800 15px/1.3 Gilroy;display:block}
+.card .tx span{font:600 13px/1.35 Gilroy;color:var(--muted)}
+.chip{display:inline-block;background:var(--peach);color:var(--peach-ink);font:700 12px/1 Gilroy;padding:5px 8px;border-radius:999px;margin-top:5px;white-space:nowrap}
+.btn{position:relative;border-radius:14px;background:var(--pri-b);padding-bottom:4px;min-height:48px;flex:none}
+.btn>span{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--pri);color:#fff;font:800 16px/1 Gilroy;border-radius:14px;padding:12px 14px;min-height:44px;transition:transform .5s var(--spring);box-shadow:inset 0 1px 0 #ffffff73;white-space:nowrap}
+.btn:active>span{transform:translateY(4px);transition-duration:.09s}
+.btn.navy{background:var(--navy-b)}.btn.navy>span{background:var(--navy);box-shadow:inset 0 1px 0 #ffffff2e}
+.btn.big{width:100%}.btn.big>span{font-size:18.67px;padding:15px}
+.btn[disabled]{background:#d9cbbd;cursor:not-allowed}.btn[disabled]>span{background:#eadfd3;color:#8c7b6f;box-shadow:none;transform:none}
+.stock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stock div{background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:8px 4px;text-align:center}
+.stock svg{width:30px;height:30px;margin:0 auto;display:block}
+.stock b{display:block;font:800 17px/1.1 Gilroy;margin-top:2px}
+.stock small{font:600 11px Gilroy;color:var(--muted)}
+.bill{background:var(--card);border-radius:16px;padding:4px 14px;margin-bottom:14px;box-shadow:var(--sh)}
+.bill div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-weight:600}
+.bill div:last-child{border:0;font-weight:800;font-size:17px}
+.bill span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.alt{display:block;width:100%;text-align:center;padding:14px;font-weight:800;color:var(--muted);min-height:44px}
+.note{font:600 12px Gilroy;color:var(--muted);text-align:center;margin-top:14px}
+.bill .neg,.bill .neg span{color:#b3261e}
+.bill h4{font:800 13px Gilroy;color:var(--muted);padding:10px 0 2px}
+.gift{background:var(--card);border-radius:22px;box-shadow:var(--sh);overflow:hidden;margin-bottom:12px}
+.gift .tk{background:var(--brand);padding:16px;display:flex;align-items:center;gap:12px;color:#fff;position:relative}
+.gift .tk::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:12px;background:radial-gradient(circle at 6px 0,var(--card) 5px,transparent 6px) 0 0/16px 12px repeat-x}
+.gift .tk svg{width:52px;height:52px;flex:none}
+.gift .tk b{font:800 20px/1.15 Gilroy;display:block;color:#16264a}
+.gift .tk span{font:700 13px Gilroy;color:#16264a}
+.gift .bd{padding:16px 14px 14px}
+.gift .bd .row{display:flex;justify-content:space-between;font:700 13px Gilroy;color:var(--muted);margin-bottom:6px}
+.lock{opacity:.6}
+.code{display:flex;align-items:center;gap:10px;background:var(--peach);border:2px dashed #fdcdaf;border-radius:14px;padding:10px 10px 10px 14px;margin-bottom:8px}
+.code b{font:800 18px Gilroy;letter-spacing:.06em;color:var(--peach-ink);flex:1}
+.code button{background:var(--navy);color:#fff;border-radius:999px;padding:8px 14px;font-weight:800;min-height:38px}
+.road{margin:4px 0 8px}
+.step{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:9px 10px 9px 12px;margin-bottom:6px;box-shadow:var(--sh)}
+.step>i{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;font:800 12px Gilroy;font-style:normal;background:#efe3d6;color:var(--muted)}
+.step.ok>i{background:var(--prog);color:#fff}.step>i svg{width:14px;height:14px}
+.step>div{flex:1}.step b{display:block;font:700 14px/1.3 Gilroy}.step small{font:600 12px Gilroy;color:var(--muted)}
+.step button{background:var(--navy);color:#fff;border-radius:999px;padding:8px 12px;font:800 13px Gilroy;min-height:36px;white-space:nowrap}
+.back{display:inline-flex;align-items:center;gap:4px;font:800 14px Gilroy;color:var(--peach-ink);min-height:36px;margin-bottom:4px}
+.msg{background:#fff;border-radius:18px 18px 18px 4px;padding:12px 14px;box-shadow:var(--sh);margin:6px 0 12px;max-width:92%}
+.msg b{display:block;font:800 16px/1.4 Gilroy}.msg small{display:block;font:600 13px/1.4 Gilroy;color:var(--muted);margin-top:4px}
+.msg.me{background:var(--navy);color:#fff;border-radius:18px 18px 4px 18px;margin-left:auto}.msg.me small{color:#c9d3e0}
+.who{display:flex;align-items:center;gap:10px;margin:4px 0}.who span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 16px Gilroy;flex:none}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;font:700 15px/1.4 Gilroy;min-height:48px;transition:transform .5s var(--spring)}
+.opt:active{transform:scale(.97);border-color:var(--brand);transition-duration:.09s}
+.qz{font:800 20px/1.3 Gilroy;margin:6px 0 12px}
+.fld{display:block;margin:0 0 12px}.fld span{display:block;font:700 13px Gilroy;color:var(--muted);margin-bottom:5px}
+.fld input{width:100%;font:700 16px Gilroy;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px;min-height:48px}
+.fld input:focus{outline:none;border-color:var(--brand)}
+.hero2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.hero2 button{background:#fff;border:2px solid var(--line);border-radius:16px;padding:8px;font:800 15px Gilroy;display:flex;flex-direction:column;align-items:center}.hero2 button.on{border-color:var(--brand);background:var(--peach)}.hero2 svg{width:64px;height:64px}
+.lbrow{display:flex;align-items:center;gap:10px;padding:9px 12px;background:#fff;border-radius:12px;margin-bottom:6px;box-shadow:var(--sh);font:600 13px Gilroy}.lbrow b{font:800 14px Gilroy}.lbrow .rk{width:24px;font:800 15px Gilroy;color:var(--peach-ink)}.lbrow .nm{flex:1}.lbrow .xp{font:800 14px Gilroy;white-space:nowrap}
+.dim{opacity:.5;filter:grayscale(.6)}
+.letter{background:#fffdf6;border-radius:18px;padding:20px 18px 18px;box-shadow:var(--sh);border-top:6px solid var(--brand);margin:4px 0 12px;background-image:repeating-linear-gradient(#fffdf6 0 29px,#f3ebe0 29px 30px)}
+.letter h3{font:800 22px/1.25 Gilroy;margin-bottom:10px}.letter p{font:500 16px/30px Gilroy;color:var(--ink);margin:0 0 8px}
+.letter ol{margin:0 0 8px 20px;padding:0}.letter li{font:500 16px/30px Gilroy;padding-left:4px}.letter li b{font-weight:800}
+.letter .sign{text-align:right;font:700 16px/30px Gilroy;color:var(--peach-ink)}.letter .ps{font:600 14px/30px Gilroy;color:var(--muted)}
+.lifeban{background:linear-gradient(#cfe9f7,#fff3e6);border-radius:20px;margin:4px 0 14px;overflow:hidden;box-shadow:var(--sh)}.lifeban svg{display:block;width:100%;height:auto}
+.road-d{stroke-dasharray:900;stroke-dashoffset:900;animation:draw 2.2s var(--ease) .2s forwards}@keyframes draw{to{stroke-dashoffset:0}}
+.flag{transform-box:fill-box;transform-origin:bottom center;animation:flagpop .5s var(--spring) both}@keyframes flagpop{from{transform:scale(0)}}
+.hopper{animation:hop .9s ease-in-out infinite alternate}@keyframes hop{to{transform:translateY(-7px)}}
+.sunr{animation:sunr 2.4s var(--ease) both}@keyframes sunr{from{transform:translateY(40px);opacity:0}}
+.stage{margin:18px 0 6px;display:flex;align-items:center;gap:10px}.stage span{font:800 12px Gilroy;color:#fff;border-radius:999px;padding:5px 10px;white-space:nowrap}.stage b{font:800 17px/1.25 Gilroy}
+.advice{background:#fffdf6;border-left:4px solid var(--brand);border-radius:12px;padding:10px 12px;margin:6px 0 12px;font:500 15px/1.55 Gilroy;box-shadow:var(--sh)}.advice small{display:block;font:700 12px Gilroy;color:var(--peach-ink);margin-top:4px}
+.ms{position:relative;padding-left:46px;margin-bottom:6px}
+.ms .ln{position:absolute;left:20px;top:8px;bottom:8px;width:4px;border-radius:2px;background:#efe3d6}
+.ms .ln b{display:block;width:100%;border-radius:2px;background:var(--prog);animation:grow 1.4s var(--ease) .3s both}@keyframes grow{from{height:0}}
+.mn{position:relative;background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:10px;box-shadow:var(--sh);animation:rise .5s var(--ease) both;animation-delay:calc(var(--i)*80ms)}@keyframes rise{from{transform:translateY(12px);opacity:0}}
+.mn b{display:block;font:700 14px/1.3 Gilroy}.mn small{font:600 12px Gilroy;color:var(--muted)}
+.mn .dt{position:absolute;left:-40px;top:50%;margin-top:-15px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#efe3d6;color:#a89a8f;font:800 12px Gilroy;border:3px solid var(--bg)}
+.mn .dt svg{width:15px;height:15px}
+.mn.ok .dt{background:var(--prog);color:#fff;animation:pop .45s var(--spring) both;animation-delay:calc(var(--i)*80ms + .2s)}@keyframes pop{from{transform:scale(0)}}
+.mn.now{box-shadow:0 0 0 2px var(--brand),var(--sh)}.mn.now .dt{background:var(--brand);color:#fff}
+.mn.now .dt::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid var(--brand);animation:ring 1.4s ease-out infinite}@keyframes ring{from{transform:scale(.7);opacity:1}to{transform:scale(1.5);opacity:0}}
+.mn.off{opacity:.55}
+.linkbtn{display:block;margin:14px auto 0;font:800 14px Gilroy;color:var(--peach-ink);text-decoration:underline;min-height:44px}
+.src{display:flex;align-items:center;gap:4px;font:600 12px/1.3 Gilroy;color:var(--muted);margin-top:3px;flex-wrap:wrap}.src svg{width:16px;height:16px;flex:none}.src i{font-style:normal;color:#c2b3a6}
+.heroes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 4px}
+.heroes button{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:14px 8px 12px;font:800 17px Gilroy;display:flex;flex-direction:column;align-items:center;gap:6px;transition:transform .5s var(--spring)}
+.heroes button:active{transform:scale(.95);transition-duration:.09s}
+.heroes svg{width:96px;height:96px}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-leaf" viewBox="0 0 30 30"><path d="M6 24C6 12 14 5 26 4c0 12-7 20-20 20z" fill="#3d9a5f"/><path d="M7 23L20 10" stroke="#a7e3bc" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-milk" viewBox="0 0 30 30"><path d="M10 3h10v4l3 5v14a2 2 0 01-2 2H9a2 2 0 01-2-2V12l3-5z" fill="#fff" stroke="#16264a" stroke-width="1.8"/><rect x="7" y="15" width="16" height="7" fill="#5fb2e7"/></symbol>
+<symbol id="i-sugar" viewBox="0 0 30 30"><path d="M8 27V5M15 27V3M22 27V6" stroke="#8cc152" stroke-width="5" stroke-linecap="round"/><path d="M6 11h4M6 19h4M13 9h4M13 17h4M20 12h4M20 20h4" stroke="#5b9a33" stroke-width="1.6"/></symbol>
+<symbol id="i-cup" viewBox="0 0 30 30"><path d="M7 9h16l-2 18H9z" fill="#e9c9a0"/><path d="M8 15h14l-1 12H9z" fill="#c98a55"/><g fill="#3b2a20"><circle cx="12" cy="24" r="1.6"/><circle cx="16" cy="25" r="1.6"/><circle cx="19" cy="23" r="1.6"/></g><rect x="5" y="6" width="20" height="4" rx="2" fill="#ff7f32"/><path d="M17 6l3-5" stroke="#16264a" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-box" viewBox="0 0 30 30"><path d="M4 10l11-6 11 6v12l-11 6-11-6z" fill="#e9c27e"/><path d="M4 10l11 6 11-6M15 16v12" stroke="#a7784f" stroke-width="1.6" fill="none"/></symbol>
+<symbol id="i-hammer" viewBox="0 0 30 30"><rect x="13" y="10" width="4" height="18" rx="2" fill="#a7784f"/><rect x="5" y="3" width="20" height="9" rx="3" fill="#16264a"/><rect x="5" y="3" width="20" height="3" rx="1.5" fill="#ff7f32"/></symbol>
+<symbol id="i-team" viewBox="0 0 30 30"><circle cx="11" cy="10" r="5" fill="#f4c7a1"/><path d="M3 27c0-7 4-11 8-11s8 4 8 11z" fill="#ff7f32"/><circle cx="20" cy="11" r="4.5" fill="#e8b48a"/><path d="M14 5l6-4 6 4z" fill="#d6a752"/><path d="M13 27c0-6 3-10 7-10s7 4 7 10z" fill="#4fb37e"/></symbol>
+<symbol id="i-tax" viewBox="0 0 30 30"><rect x="6" y="3" width="18" height="24" rx="3" fill="#fff" stroke="#16264a" stroke-width="1.8"/><path d="M10 9h10M10 13h10M10 17h6" stroke="#16264a" stroke-width="1.8" stroke-linecap="round"/><circle cx="21" cy="22" r="5" fill="#c62a22"/><path d="M19 22h4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="i-cow" viewBox="0 0 30 30"><rect x="4" y="11" width="17" height="10" rx="5" fill="#fff" stroke="#16264a" stroke-width="1.5"/><path d="M8 12c2 2 1 4-1 5" fill="#16264a"/><rect x="18" y="6" width="9" height="9" rx="3.5" fill="#fff" stroke="#16264a" stroke-width="1.5"/><rect x="20" y="11" width="7" height="4.5" rx="2.2" fill="#f9a8a0"/><path d="M7 21v5M18 21v5" stroke="#16264a" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-plot" viewBox="0 0 30 30"><rect x="3" y="18" width="24" height="8" rx="3" fill="#a7784f"/><circle cx="10" cy="15" r="5" fill="#2f8a52"/><circle cx="20" cy="15" r="5" fill="#3d9a5f"/></symbol>
+<symbol id="i-shop" viewBox="0 0 30 30"><rect x="4" y="12" width="22" height="15" fill="#fce3b0"/><rect x="2" y="7" width="26" height="6" rx="1.5" fill="#ff7f32"/><rect x="9" y="7" width="4" height="6" fill="#fff"/><rect x="17" y="7" width="4" height="6" fill="#fff"/><rect x="7" y="18" width="16" height="9" fill="#16264a"/></symbol>
+<symbol id="i-gift" viewBox="0 0 30 30"><rect x="4" y="12" width="22" height="15" rx="2" fill="#ff7f32"/><rect x="2" y="8" width="26" height="6" rx="2" fill="#f55f00"/><rect x="13" y="8" width="4" height="19" fill="#fff"/><path d="M15 8c-3-6-9-5-8-1 1 3 8 1 8 1zm0 0c3-6 9-5 8-1-1 3-8 1-8 1z" fill="#16264a"/></symbol>
+<symbol id="i-egg" viewBox="0 0 30 30"><path d="M15 3c5 0 9 8 9 14a9 9 0 01-18 0C6 11 10 3 15 3z" fill="#fff3d9" stroke="#c98a55" stroke-width="1.6"/></symbol>
+<symbol id="i-chick" viewBox="0 0 30 30"><ellipse cx="15" cy="17" rx="9" ry="8" fill="#fff" stroke="#16264a" stroke-width="1.4"/><circle cx="21" cy="9" r="5" fill="#fff" stroke="#16264a" stroke-width="1.4"/><path d="M20 3l1 3 2-3 1 3" fill="#e23b2e" stroke="#e23b2e" stroke-width="1.5"/><path d="M26 9l3 1-3 1z" fill="#f2b632"/><circle cx="22" cy="8.5" r="1" fill="#16264a"/><path d="M12 25v3M17 25v3" stroke="#f2b632" stroke-width="1.6"/></symbol>
+<symbol id="i-tomato" viewBox="0 0 30 30"><circle cx="15" cy="17" r="10" fill="#e23b2e"/><path d="M10 8l5 3 5-3-2 4h-6z" fill="#3d9a5f"/><ellipse cx="11" cy="14" rx="2.5" ry="1.6" fill="#ff8a7a"/></symbol>
+<symbol id="i-potato" viewBox="0 0 30 30"><ellipse cx="15" cy="16" rx="11" ry="8" fill="#c9965a" transform="rotate(-15 15 16)"/><circle cx="11" cy="14" r="1" fill="#8a5f3b"/><circle cx="18" cy="18" r="1" fill="#8a5f3b"/><circle cx="16" cy="12" r="1" fill="#8a5f3b"/></symbol>
+<symbol id="i-dry" viewBox="0 0 30 30"><path d="M7 8h16l2 18H5z" fill="#c9a26b"/><path d="M7 8l2-4h12l2 4" fill="#a7784f"/><rect x="9" y="13" width="12" height="7" rx="1.5" fill="#fff8f1"/><path d="M12 18c0-3 2-4 6-4-1 3-3 4-6 4z" fill="#3d9a5f"/></symbol>
+<symbol id="i-fried" viewBox="0 0 30 30"><path d="M5 12h20l-3 15H8z" fill="#c62a22"/><path d="M8 12h3v15H8zM14 12h3v15h-3zM20 12h2.5l-.5 15h-2z" fill="#fff"/><circle cx="11" cy="9" r="5" fill="#d98a2b"/><circle cx="19" cy="9" r="5" fill="#c97a1f"/><path d="M6 5l2 4M24 5l-2 4" stroke="#f2c94c" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="i-bread" viewBox="0 0 30 30"><path d="M3 17c0-6 6-9 12-9s12 3 12 9z" fill="#e8b45f"/><rect x="3" y="16" width="24" height="5" rx="2.5" fill="#f2c94c"/><ellipse cx="15" cy="18.5" rx="6" ry="2.5" fill="#fff"/><circle cx="15" cy="18.5" r="1.8" fill="#f2b632"/><path d="M5 21h20l-2 4H7z" fill="#e8b45f"/></symbol>
+<symbol id="i-truck" viewBox="0 0 30 30"><rect x="2" y="8" width="17" height="13" rx="2" fill="#fff" stroke="#16264a" stroke-width="1.5"/><rect x="2" y="15" width="17" height="3" fill="#ff7f32"/><path d="M19 12h5l4 5v4h-9z" fill="#ff7f32"/><circle cx="8" cy="23" r="3" fill="#16264a"/><circle cx="23" cy="23" r="3" fill="#16264a"/></symbol>
+<symbol id="i-globe" viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" fill="#5fb2e7"/><path d="M8 9c3 0 4 2 6 2s2 3 0 4-4 0-5 3-3 2-4 0M18 6c2 2 1 4 3 5s4 0 5 2M17 20c2-1 4 0 4 3" fill="none" stroke="#4fb37e" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="i-meat" viewBox="0 0 30 30"><path d="M18 4c5 0 9 4 8 9-1 6-8 8-12 6l-5 5a2.5 2.5 0 11-3-3l5-5c-2-4 0-12 7-12z" fill="#f0a58a"/><path d="M9 24l-3 3M6 21l-3 3" stroke="#fff3d9" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="i-ship" viewBox="0 0 30 30"><path d="M2 18h26l-4 8H6z" fill="#16264a"/><rect x="6" y="12" width="5" height="6" fill="#ff7f32"/><rect x="11" y="12" width="5" height="6" fill="#4fb37e"/><rect x="16" y="12" width="5" height="6" fill="#5fb2e7"/><rect x="8.5" y="7" width="5" height="5" fill="#f2b632"/><rect x="22" y="9" width="3" height="9" fill="#fff" stroke="#16264a"/></symbol>
+<symbol id="i-book" viewBox="0 0 30 30"><path d="M4 6c4-2 8-2 11 1v19c-3-3-7-3-11-1z" fill="#5fb2e7"/><path d="M26 6c-4-2-8-2-11 1v19c3-3 7-3 11-1z" fill="#ff7f32"/><path d="M8 11h4M8 15h4M18 11h4M18 15h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="i-chat" viewBox="0 0 30 30"><path d="M4 6h16a3 3 0 013 3v7a3 3 0 01-3 3h-8l-5 4v-4H4a3 3 0 01-3-3V9a3 3 0 013-3z" fill="#5fb2e7"/><path d="M26 11a3 3 0 013 3v6a3 3 0 01-3 3h-1v3l-4-3h-5a3 3 0 01-2-1" fill="#ff7f32"/><path d="M6 12h10" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="i-farm" viewBox="0 0 30 30"><path d="M2 24c6-6 20-6 26 0v4H2z" fill="#b5532a"/><path d="M4 20c5-3 17-3 22 0" stroke="#3d9a5f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M6 15c4-2 14-2 18 0" stroke="#4fa36b" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="23" cy="6" r="3" fill="#f2b632"/></symbol>
+<symbol id="i-cert" viewBox="0 0 30 30"><rect x="4" y="4" width="22" height="16" rx="2" fill="#fff" stroke="#16264a" stroke-width="1.6"/><path d="M8 9h14M8 13h9" stroke="#16264a" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="21" r="5" fill="#4fb37e"/><path d="M17 25l-1 4 4-2 4 2-1-4" fill="#4fb37e"/></symbol>
+<symbol id="i-trash" viewBox="0 0 30 30"><path d="M6 9h18l-2 18H8z" fill="#4fb37e"/><rect x="4" y="6" width="22" height="4" rx="2" fill="#3d9a5f"/><path d="M12 13v10M18 13v10" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="i-gear" viewBox="0 0 30 30"><circle cx="15" cy="15" r="8" fill="none" stroke="#16264a" stroke-width="5" stroke-dasharray="4 2.3"/><circle cx="15" cy="15" r="6" fill="#c9d3e0" stroke="#16264a" stroke-width="2"/><circle cx="15" cy="15" r="2.5" fill="#16264a"/></symbol>
+<symbol id="i-check" viewBox="0 0 30 30"><path d="M6 16l6 6 12-14" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-letter" viewBox="0 0 30 30"><rect x="3" y="7" width="24" height="17" rx="2.5" fill="#fff" stroke="#16264a" stroke-width="1.7"/><path d="M4 9l11 8 11-8" fill="none" stroke="#16264a" stroke-width="1.7" stroke-linejoin="round"/><circle cx="23" cy="8" r="4.5" fill="#ff7f32"/></symbol>
+<symbol id="i-star" viewBox="0 0 30 30"><path d="M15 3l3.6 7.6L27 12l-6.2 5.8L22.4 26 15 21.8 7.6 26l1.6-8.2L3 12l8.4-1.4z" fill="#f2b632"/></symbol>
+</defs></svg>
+
+<script type="module">
+
+import * as THREE from './three.module.min.js';
+
+/* =================== DỮ LIỆU GAME =================== */
+const DAY_LEN=120; // giây thực cho 1 ngày (bản thử)
+const ITEMS={tea:{n:'Lá trà',ic:'i-leaf',price:3},cane:{n:'Mía',ic:'i-sugar',price:4},milk:{n:'Sữa bò',ic:'i-milk',price:5},
+  egg:{n:'Trứng',ic:'i-egg',price:4,p:'B'},tomato:{n:'Cà chua',ic:'i-tomato',price:3,p:'B'},potato:{n:'Khoai tây',ic:'i-potato',price:3,p:'B'},
+  live:{n:'Gà thịt sống',ic:'i-chick',price:7,p:'B'},chick:{n:'Thịt gà',ic:'i-meat',price:10,p:'B'},fc:{n:'Gà rán',ic:'i-fried',price:18,p:'B'},
+  dry:{n:'Trà khô',ic:'i-dry',price:22,p:'C'}};
+const CROPS={tea:{n:'Luống trà',grow:6,give:'tea'},cane:{n:'Ruộng mía',grow:8,give:'cane'},tomato:{n:'Luống cà chua',grow:7,give:'tomato',p:'B'},potato:{n:'Ruộng khoai tây',grow:9,give:'potato',p:'B'}};
+const MENU={ts:{n:'Trà sữa',need:{tea:1,milk:1,cane:1},price:30,ic:'i-cup',at:'shop'},bm:{n:'Bánh mì trứng',need:{egg:1,tomato:1},price:35,ic:'i-bread',p:'B',at:'shop'},
+  gr:{n:'Gà rán',need:{fc:1},price:45,ic:'i-fried',p:'B',at:'store'},cb:{n:'Combo gà rán + khoai',need:{fc:1,potato:1},price:65,ic:'i-fried',p:'B',at:'store'}};
+const CITIES=[{n:'Đà Nẵng',cost:1500,rev:420},{n:'Huế',cost:1700,rev:400},{n:'Quy Nhơn',cost:1900,rev:440},{n:'Cần Thơ',cost:2200,rev:480},{n:'Hải Phòng',cost:2600,rev:520},{n:'Nha Trang',cost:3000,rev:560},{n:'Hà Nội',cost:5000,rev:800},{n:'TP. Hồ Chí Minh',cost:6000,rev:900}];
+const BR={need:4,rent:50,staff:60,ship:20};
+const COUNTRIES=[{n:'Pakistan',m:1.1,rep:0,en:0,tr:3},{n:'Nga',m:1.2,rep:40,en:1,tr:4},{n:'Đài Loan',m:1.3,rep:50,en:1,tr:2},{n:'Hàn Quốc',m:1.4,rep:60,en:2,tr:2},{n:'UAE',m:1.5,rep:65,en:2,tr:3},{n:'Nhật Bản',m:1.6,rep:70,en:3,tr:2},{n:'Mỹ',m:1.7,rep:75,en:3,tr:4},{n:'Đức',m:1.8,rep:80,en:4,tr:5}];
+const FAC_IN=3,ORDER=['C','A','B'],RESALE=.6;
+const PATHS={
+  C:{no:1,n:'Xuất khẩu trà ra thế giới',short:'Xuất khẩu trà',ic:'i-globe',col:'#4fb37e',d:'Học tiếng Anh thương mại, kết bạn với đối tác nước ngoài để có đơn lớn, mua đất trồng trà ở Pleiku (Gia Lai), thuê công nhân, đầu tư dây chuyền chuẩn quốc tế, bán sỉ toàn quốc và xuất tàu biển.'},
+  A:{no:2,n:'Chuỗi trà sữa toàn quốc',short:'Chuỗi trà sữa',ic:'i-truck',col:'#ff7f32',d:'Xây kho Ahamove, mở chi nhánh ở 8 tỉnh thành. Tiệm mẹ thành bếp trung tâm: xe Ahamove tới lấy nguyên liệu chở đi các chi nhánh.'},
+  B:{no:3,n:'Chuỗi đồ ăn nhanh: gà rán',short:'Chuỗi gà rán',ic:'i-fried',col:'#c62a22',d:'Lập trang trại gà: gà mái lấy trứng, gà thịt; thuê người làm thịt, xử lý rác thải; thuê mặt bằng mở cửa hàng gà rán, thuê người đứng chiên và bán. Quy mô lớn thì mua máy.'}};
+const PATH_LV=10,pathOK=()=>lvl()>=PATH_LV,xpFor=l=>40*(l-1)*(l-1);
+const LANDS={garden:{n:'Đất mở rộng vườn',cost:800,x:-15.65,z:.35,w:4.8,d:9.8,d2:'Thêm 8 ô trồng trọt bên trái vườn',need:()=>S.shop,why:'Cần xây tiệm trà sữa trước'},
+  C:{n:'Đất xưởng trà · Hướng 1',cost:1500,x:-8.6,z:-8.4,w:9,d:4.6,need:()=>pathOK(),why:'Cần đạt cấp '+PATH_LV},
+  A:{n:'Đất kho Ahamove · Hướng 2',cost:1500,x:14.2,z:4.6,w:7,d:5,need:()=>pathOK(),why:'Cần đạt cấp '+PATH_LV},
+  B:{n:'Đất trang trại gà · Hướng 3',cost:1500,x:14.2,z:-5,w:7,d:7.5,need:()=>pathOK(),why:'Cần đạt cấp '+PATH_LV}};
+const COW_T=10,CUP_PRICE=30,SHOP_COST=150,C2_COST=1200,MAXC=4,COLS=6,ROWS=4,NCELL=COLS*ROWS;
+const STAFF={
+  farmer:{n:'Nông dân',d:'Đi gặt, chặt, nhổ và trồng lại các luống',cost:300,wage:25,ic:'i-team',max:()=>3},
+  milker:{n:'Người chăm trại',d:'Vắt sữa bò, nhặt trứng gà',cost:250,wage:20,ic:'i-cow',max:()=>S.land.B?2:1},
+  cashier:{n:'Nhân viên quầy trà sữa',d:'Đứng quầy, tự làm món và bán cho khách',cost:400,wage:30,ic:'i-cup',max:()=>S.counters},
+  butcher:{n:'Người làm thịt gà',d:'Vận hành dây chuyền sơ chế gà',cost:300,wage:28,ic:'i-meat',max:()=>2,p:'B'},
+  fryer:{n:'Nhân viên đứng chiên',d:'Chiên thịt gà thành gà rán ở cửa hàng',cost:350,wage:28,ic:'i-fried',max:()=>S.ff.store?2:0,p:'B'},
+  ffcashier:{n:'Nhân viên bán gà rán',d:'Đứng quầy cửa hàng gà rán',cost:400,wage:30,ic:'i-cup',max:()=>S.ff.store?1:0,p:'B'},
+  worker:{n:'Công nhân đồn điền',d:'Mỗi người hái ~30 lá trà/ngày ở Pleiku',cost:150,wage:18,ic:'i-farm',max:()=>S.ex.lots*6,p:'C'}};
+const BHXH=.215,RENT=40,POWER=10,FEED=4,TAX=.1,FINE=.3,FS_COST=2000,FS_GAP=7,FULL_DAYS=3,OFF_MAX=7,GOAL_PTS=10000;
+const MKT_UP=.4,LOT_COST=2500,MACHINE_COST=8000,PLUCK_COST=2500,FRYM_COST=3000,STORE_COST=2000,HEN_COST=50,CHICK5=60,GROW_T=25,LEAF_T=4;
+const CERTS={vietgap:{n:'VietGAP',cost:1200,day:10,need:()=>S.ex.lots>0,why:'Cần có đất ở Pleiku'},iso:{n:'ISO 22000',cost:2500,day:20,need:()=>S.ex.machine,why:'Cần dây chuyền chuẩn quốc tế'},
+  fda:{n:'Đăng ký FDA (Mỹ)',cost:2000,day:15,need:()=>S.ex.machine,why:'Cần dây chuyền chuẩn quốc tế'},eu:{n:'Hữu cơ EU',cost:4000,day:25,need:()=>!!S.ex.certs.vietgap,why:'Cần VietGAP trước'}};
+const QB=[['Hóa đơn thương mại','Commercial invoice'],['Vận đơn đường biển','Bill of lading'],['Giấy chứng nhận xuất xứ','Certificate of origin'],['Đơn đặt hàng','Purchase order'],['Giao hàng lên tàu (FOB)','Free on board'],['Báo giá','Quotation'],['Hạn giao hàng','Delivery deadline'],['Trà xanh sấy khô','Dried green tea'],['Hàng mẫu','Sample'],['Bao bì đóng gói','Packaging'],['Thanh toán trước','Advance payment'],['Thư tín dụng (L/C)','Letter of credit'],['Kiểm định chất lượng','Quality inspection'],['Dư lượng thuốc trừ sâu','Pesticide residue'],['Hữu cơ','Organic'],['Container 20 feet','Twenty-foot container'],['Cảng xếp hàng','Port of loading'],['Số lượng đặt tối thiểu','Minimum order quantity'],['Hải quan','Customs'],['Bảo hiểm hàng hóa','Cargo insurance'],['Rất vui được hợp tác với anh/chị','Nice to work with you'],['Chúng tôi sẽ gửi báo giá hôm nay','We will send the quotation today'],['Lô hàng đã rời cảng','The shipment has left the port'],['Bao giờ anh/chị cần hàng?','When do you need the goods?']];
+const FRIENDS=[{id:'kenji',n:'Kenji',c:'Nhật Bản',city:'Osaka',lv:1,col:'#c62a22',big:{q:80,mult:2.3,certs:['iso'],machine:true}},
+  {id:'omar',n:'Omar',c:'UAE',city:'Dubai',lv:2,col:'#f2b632',big:{q:100,mult:2.1,certs:[],machine:true}},
+  {id:'sarah',n:'Sarah',c:'Mỹ',city:'Seattle',lv:3,col:'#5fb2e7',big:{q:150,mult:2.4,certs:['fda'],machine:true}},
+  {id:'anna',n:'Anna',c:'Đức',city:'Hamburg',lv:4,col:'#16264a',big:{q:120,mult:2.6,certs:['vietgap','eu'],machine:true}}];
+const TALK={
+  kenji:[['Hello! I tried your green tea. It tastes fresh. How do you dry the leaves?','Xin chào! Tôi đã thử trà xanh của bạn, vị rất tươi. Bạn sấy lá thế nào?',[['We dry them slowly at low heat to keep the aroma.',20],['Yes.',5],['Tea is tea. Buy it or not.',-10]]],
+    ['Can you send a sample to Osaka next week?','Bạn gửi hàng mẫu sang Osaka tuần sau được không?',[['Sure, I will send 500 grams by air next Monday.',20],['Maybe.',5],['Samples are too expensive.',-5]]],
+    ['Our customers care about pesticide residue. Do you test every batch?','Khách của tôi rất quan tâm dư lượng thuốc trừ sâu. Bạn có kiểm nghiệm từng lô không?',[['Yes, every batch is tested and I can share the lab report.',20],['We do not use much.',0],['Why do you care?',-10]]]],
+  omar:[['Hi friend! Dubai hotels need premium tea for guests. Can you supply every month?','Chào bạn! Khách sạn ở Dubai cần trà cao cấp. Bạn giao hàng tháng được không?',[['Yes, we can ship a container every month on a fixed schedule.',20],['Maybe sometimes.',5],['Monthly is too hard.',-5]]],
+    ['Can you quote the FOB price at Quy Nhon port?','Bạn báo giá FOB tại cảng Quy Nhơn được không?',[['Sure, I will send the FOB quotation today.',20],['The price is high.',0],['What is FOB?',-5]]],
+    ['We pay by letter of credit. Is that okay for you?','Chúng tôi thanh toán bằng thư tín dụng. Bạn đồng ý chứ?',[['Yes, a letter of credit works well for us.',20],['Only cash, please.',-5],['I am not sure.',5]]]],
+  sarah:[['Hey! Our coffee shops in Seattle want Vietnamese tea. Are you registered with the FDA?','Chào! Chuỗi cà phê của tôi ở Seattle muốn bán trà Việt. Bạn đã đăng ký FDA chưa?',[['Yes, our facility is registered with the FDA.',20],['Not yet, but we will register soon.',10],['What is FDA?',-10]]],
+    ['Can you do private label packaging with our brand?','Bạn in bao bì theo thương hiệu của chúng tôi được không?',[['Yes, we can print your brand on the packaging.',20],['Packaging costs extra, sorry.',5],['Only our brand.',0]]],
+    ['How long does shipping to the US West Coast take?','Vận chuyển sang bờ Tây nước Mỹ mất bao lâu?',[['About three weeks by sea from the port of loading.',20],['Not long.',5],['I do not know.',-5]]]],
+  anna:[['Guten Tag! In Germany we only buy organic tea. Is your farm certified?','Xin chào! Ở Đức chúng tôi chỉ mua trà hữu cơ. Trang trại bạn có chứng nhận chưa?',[['We are working on EU Organic certification this year.',20],['No.',0],['Organic is just a word.',-10]]],
+    ['What is your minimum order quantity?','Số lượng đặt tối thiểu của bạn là bao nhiêu?',[['Our minimum order is one twenty-foot container.',20],['As much as you want.',5],['I do not know.',-5]]],
+    ['Can you send the certificate of origin with the shipment?','Bạn gửi kèm giấy chứng nhận xuất xứ với lô hàng nhé?',[['Of course, it will be sent with the bill of lading.',20],['Is it necessary?',0],['Maybe later.',-5]]]]};
+
+/* =================== TÀI KHOẢN & LƯU =================== */
+const PKEY='jj-profiles',AKEY='jj-active';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+
+let profiles=[];try{profiles=JSON.parse(lsGet(PKEY))||[]}catch(e){}
+let PID=lsGet(AKEY)||'main';
+const keyOf=id=>'jj-save'+(id==='main'?'':'-'+id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const zeroDs=()=>{const d={served:0,earned:0,rev:0,lost:0,xp:0};for(const k in ITEMS)d[k]=0;return d};
+const freshEx=()=>({eng:0,quiz:null,fr:{},lots:0,machine:false,certs:{},wholesale:false,ships:[],bigs:[],shipped:0,shipCost:0,fac:0,on:true});
+const freshFf=()=>({hens:2,chicks:[],eggT:0,waste:0,svc:false,pluck:false,fryM:false,store:false});
+const START_COINS=50;
+const fresh=()=>({coins:START_COINS,xp:0,rep:60,day:1,t:0,inv:{},name:'',shopName:'Jenny',gridV:2,
+  plots:[{c:'tea',t:0,cell:3},{c:'tea',t:3,cell:4},{c:'cane',t:0,cell:5}],cows:[{t:4}],
+  shop:false,counters:0,q:[[],[],[]],spawn:[2,4,3],staff:{},land:{},
+  ds:zeroDs(),missions:[],bills:[],vouchers:[],lastFs:-99,streak:0,cups:0,last:Date.now(),hero:null,nid:1,
+  offers:[],contract:null,branches:[],ex:freshEx(),ff:freshFf()});
+function normalize(S){
+  const F=fresh();for(const k in F)if(S[k]===undefined)S[k]=F[k];
+  S.ex={...freshEx(),...S.ex};S.ff={...freshFf(),...S.ff};
+  if(S.path){S.land[S.path]=true;delete S.path}
+  if(S.pens)delete S.pens;if(S.fac){S.ex.on=S.fac.on;delete S.fac}
+  for(const k in ITEMS)S.inv[k]=S.inv[k]||0;for(const k in STAFF)S.staff[k]=S.staff[k]||0;S.ds={...zeroDs(),...S.ds};
+  while(S.q.length<3)S.q.push([]);while(S.spawn.length<3)S.spawn.push(3);delete S.tax;delete S.overdue;
+  if(S.gridV!==2){S.plots.forEach((p,i)=>{const c=p.cell===undefined?Math.floor(i/3)*4+(i%3)+1:p.cell;p.cell=Math.floor(c/4)*COLS+(c%4)+2});S.gridV=2}
+  if(!S.shopName||/^\s*(trà sữa\s*)?aha\s*$/i.test(S.shopName))S.shopName='Jenny';S.shopName=S.shopName.replace(/^\s*trà sữa\s+/i,'');
+  return S}
+let S;try{S=JSON.parse(lsGet(keyOf(PID)))}catch(e){}
+if(!S||!S.plots)S=fresh();S=normalize(S);
+const $=id=>document.getElementById(id);
+const ic=(id,st='')=>`<svg aria-hidden="true" style="${st}"><use href="#${id}"/></svg>`;
+const fmt=n=>Math.floor(n).toLocaleString('vi-VN');
+const lvl=()=>Math.floor(Math.sqrt(S.xp/40))+1;
+const engLv=()=>Math.min(5,Math.floor(S.ex.eng/4));
+function saveProfileMeta(){const i=profiles.findIndex(p=>p.id===PID),m={id:PID,name:S.name||'Chủ tiệm',shop:S.shopName,lv:lvl(),day:S.day,coins:Math.floor(S.coins),ts:Date.now()};if(i<0)profiles.push(m);else profiles[i]=m;lsSet(PKEY,JSON.stringify(profiles))}
+const save=()=>{S.last=Date.now();lsSet(keyOf(PID),JSON.stringify(S));if(S.hero)saveProfileMeta()};
+const has=k=>!!S.land[k];
+const brand=()=>(S.shopName||'Jenny').trim()||'Jenny';
+const itemOn=k=>!ITEMS[k].p||has(ITEMS[k].p);
+const menuOn=at=>Object.keys(MENU).filter(k=>MENU[k].at===at&&(!MENU[k].p||has(MENU[k].p)));
+const canMake=o=>Object.entries(MENU[o].need).every(([k,v])=>S.inv[k]>=v);
+const staffOn=k=>!STAFF[k].p||has(STAFF[k].p);
+const wagesNow=()=>Object.keys(STAFF).reduce((a,k)=>a+S.staff[k]*STAFF[k].wage,0);
+const birds=()=>S.ff.hens+S.ff.chicks.length+S.inv.live;
+const eggT=()=>S.ff.hens?Math.max(2,24/S.ff.hens):1e9;
+const activeCtr=()=>{const a=[];for(let i=0;i<S.counters;i++)a.push(i);if(has('B')&&S.ff.store)a.push(2);return a};
+const cellOpen=c=>c%COLS>=2||has('garden');
+const maxPlots=()=>12+(has('garden')?8:0);
+let dirty=true;const mark=()=>{dirty=true};
+
+function genMissions(){
+  const L=lvl(),pool=[{k:'tea',n:'Thu hoạch lá trà',v:6+L*2,r:20},{k:'milk',n:'Lấy sữa bò',v:3+L,r:20},{k:'cane',n:'Chặt mía',v:4+L,r:20}];
+  if(S.shop)pool.push({k:'served',n:'Phục vụ khách',v:5+L*2,r:50},{k:'earned',n:'Kiếm được xu',v:150+L*60,r:40});
+  if(has('B'))pool.push({k:'egg',n:'Nhặt trứng',v:4+L,r:30},{k:'fc',n:'Chiên gà rán',v:3+L,r:40});
+  if(has('C'))pool.push({k:'dry',n:'Sấy trà khô',v:2+Math.ceil(L/2),r:40});
+  const pick=[];while(pick.length<3&&pool.length)pick.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  S.missions=pick.map(m=>({...m,ok:false}));
+}
+if(!S.missions.length)genMissions();
+function genOffers(){const L=lvl();S.offers=[0,1,2].map(()=>{const c=COUNTRIES[Math.floor(Math.random()*COUNTRIES.length)],q=4+Math.floor(Math.random()*4)+Math.floor(L/2)*2;
+  return {c:c.n,m:c.m,rep:c.rep,en:c.en,tr:c.tr,q,r:Math.round(q*ITEMS.dry.price*c.m*1.6),days:q>9?3:2}})}
+
+/* =================== THREE: CẢNH =================== */
+const cv=$('cv'),stage=$('stage');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const world=new THREE.Group();scene.add(world);
+const camera=new THREE.OrthographicCamera(-10,10,10,-10,.1,200);
+const ISO=new THREE.Vector3(14,16,14);
+const camT=new THREE.Vector3(-1,0,0),camGoal=camT.clone();
+const hemi=new THREE.HemisphereLight('#ffffff','#9fcf6e',.95);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#fff4e0',1.7);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:70});sun.shadow.bias=-.0008;sun.shadow.normalBias=.02;
+scene.add(sun);scene.add(sun.target);
+const GC={},MC={};
+const mat=(c,o)=>{const k=c+(o?JSON.stringify(o):'');return MC[k]||(MC[k]=new THREE.MeshStandardMaterial({color:c,roughness:.88,metalness:0,flatShading:true,...(o||{})}))};
+const smat=c=>MC['s'+c]||(MC['s'+c]=new THREE.MeshStandardMaterial({color:c,roughness:.75}));
+const geo=(k,f)=>GC[k]||(GC[k]=f());
+function add(m,x,y,z,p){m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(p||world).add(m);return m}
+const M=c=>typeof c==='string'?mat(c):c;
+const box=(w,h,d,c,x=0,y=0,z=0,p)=>add(new THREE.Mesh(geo(`b${w},${h},${d}`,()=>new THREE.BoxGeometry(w,h,d)),M(c)),x,y,z,p);
+const cyl=(rt,rb,h,c,x=0,y=0,z=0,p,s=10)=>add(new THREE.Mesh(geo(`c${rt},${rb},${h},${s}`,()=>new THREE.CylinderGeometry(rt,rb,h,s)),M(c)),x,y,z,p);
+const ball=(r,c,x=0,y=0,z=0,p,d=1)=>add(new THREE.Mesh(geo(`s${r},${d}`,()=>new THREE.IcosahedronGeometry(r,d)),M(c)),x,y,z,p);
+const cone=(r,h,c,x=0,y=0,z=0,p,s=14)=>add(new THREE.Mesh(geo(`k${r},${h},${s}`,()=>new THREE.ConeGeometry(r,h,s)),M(c)),x,y,z,p);
+const sph=(r,m,x=0,y=0,z=0,p,sx=1,sy=1,sz=1)=>{const o=add(new THREE.Mesh(geo('sp'+r,()=>new THREE.SphereGeometry(r,28,18)),typeof m==='string'?smat(m):m),x,y,z,p);o.scale.set(sx,sy,sz);return o};
+const scyl=(rt,rb,h,m,x=0,y=0,z=0,p)=>add(new THREE.Mesh(geo(`sc${rt},${rb},${h}`,()=>new THREE.CylinderGeometry(rt,rb,h,16)),typeof m==='string'?smat(m):m),x,y,z,p);
+const grp=(x=0,y=0,z=0,p)=>{const g=new THREE.Group();g.position.set(x,y,z);(p||world).add(g);return g};
+function tex(draw,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+const faceMat=(t,side)=>[mat(side),mat(side),mat(side),mat(side),new THREE.MeshStandardMaterial({map:t,roughness:.6}),mat(side)];
+function fitText(c,txt,maxW,size,weight=800){let s=size;do{c.font=`${weight} ${s}px Gilroy, sans-serif`;s-=2}while(c.measureText(txt).width>maxW&&s>14)}
+const label=(txt,sub,w=420,h=170,bg='#fff8f1',fg='#16264a')=>tex((c,W,H)=>{c.fillStyle=bg;c.fillRect(0,0,W,H);c.fillStyle=fg;c.textAlign='center';fitText(c,txt,W-24,46);c.fillText(txt,W/2,sub?72:H/2+16);if(sub){c.fillStyle=bg==='#fff8f1'?'#8e3c00':'#fdcdaf';fitText(c,sub,W-24,32,700);c.fillText(sub,W/2,126)}},w,h);
+const signBox=(w,h,txt,sub,x,y,z,p,bg='#16264a',fg='#ffffff')=>{const b=box(w,h,.07,bg,x,y,z,p);b.material=faceMat(label(txt,sub,Math.round(w*200),Math.round(h*200),bg,fg),bg);return b};
+try{await Promise.all([document.fonts.load('800 64px Gilroy'),document.fonts.load('700 40px Gilroy')])}catch(e){}
+
+/* ---- mặt đất, đường phố, biển & cảng, đường nội bộ ---- */
+box(46,.4,32,'#a9d97a',0,-.2,-3).castShadow=false;
+box(46,.06,1,'#e9dccd',0,.03,8.4);box(46,.05,2.8,'#5b6b86',0,.02,10.3);
+for(let x=-21;x<=21;x+=2.4)box(1.2,.02,.14,'#ffffff',x,.06,10.3);
+box(46,.06,1.2,'#e9dccd',0,.03,12.3);box(46,.5,.4,'#c9d3e0',0,-.1,13.05).castShadow=false;
+box(120,.1,60,'#5aa9de',0,-.35,43).castShadow=false;
+const pier=grp(15,0,15);box(3,.2,4.5,'#a7784f',0,.05,0,pier);for(const [a,b] of[[-1.3,-2],[1.3,-2],[-1.3,2],[1.3,2]])cyl(.15,.15,1,'#8a5f3b',a,-.4,b,pier,6);
+signBox(1.6,.5,'CẢNG','',0,1.2,-2.1,pier);cyl(.05,.05,1,'#8a5f3b',0,.6,-2.15,pier,6);
+for(let i=0;i<4;i++)box(1.2,.55,.55,['#ff7f32','#4fb37e','#5fb2e7','#c62a22'][i],18+(i%2)*1.25,.3+Math.floor(i/2)*.55,13.3,null);
+for(const [x,z,w,d] of [[-4.6,6,16,1.1],[1.6,-.4,1.1,4.6],[2.4,2.2,2.6,1.1],[2.2,4,1.1,3]])box(w,.05,d,'#efe0c8',x,.03,z);
+const ROAD='#cdb894';box(1.6,.05,18.4,ROAD,-19.8,.035,.2);box(6.4,.05,1.6,ROAD,-16.4,.035,-8.4);box(1.6,.05,15,ROAD,18.6,.035,1.7);box(1.4,.05,1.4,ROAD,14,.035,7.6);
+const winMat=mat('#ffe7b0',{emissive:'#ffcf7a',emissiveIntensity:0});
+const FAC=['#fce3b0','#cdebdd','#f9cdbe','#fff1d9','#d5e8f7','#f9cdbe','#cdebdd'];
+for(let i=0,x=-20;x<21;x+=3.3,i++){const h=4.2+((i*37)%5)*.7,c=FAC[i%FAC.length],g=grp(x,0,-15.2);
+  box(3.1,h,2.6,c,0,h/2,0,g);box(3.3,.25,2.8,'#e7a28c',0,h+.12,0,g);
+  for(let y=1.6;y<h-.6;y+=1.3){box(.6,.75,.05,winMat,-.7,y,1.32,g);box(.6,.75,.05,winMat,.7,y,1.32,g);box(2.4,.08,.3,'#ffffff',0,y-.5,1.4,g)}
+  box(1,1.4,.05,'#a7784f',0,.7,1.32,g)}
+function tree(x,z,s=1){const g=grp(x,0,z);cyl(.14*s,.2*s,1.2*s,'#a7784f',0,.6*s,0,g,7);ball(.9*s,'#4fa36b',0,1.7*s,0,g,1);ball(.6*s,'#6fc08a',.35*s,2.1*s,.2*s,g,1);return g}
+[[7,-9.4],[3,-12.4],[-1,-12.6],[-6,-12.2],[-12,-12],[21.3,-3],[21.3,4],[21,-10],[-17,-6.4],[9.8,-12.2],[-19.5,-12]].forEach(([x,z],i)=>tree(x,z,.9+(i%3)*.15));
+for(let i=0;i<14;i++){const x=-13+i*1.6,z=7.75;if(x>-13.5&&x<2.5)continue;ball(.18,['#ff7f32','#f2b632','#c62a22','#ffffff'][i%4],x,.25,z,null,0);ball(.22,'#4fa36b',x+.3,.18,z+.1,null,0)}
+const lanMats=[];
+for(const px of [-13,12.6])cyl(.08,.1,4.2,'#3b4b6b',px,2.1,8.3,null,6);
+for(let i=0;i<=16;i++){const f=i/16,x=-13+25.6*f,y=4.05-Math.sin(f*Math.PI)*.9;const c=['#ff7f32','#f2b632','#4fb37e','#c62a22','#5fb2e7'][i%5];const m=mat(c,{emissive:c,emissiveIntensity:0});lanMats.push(m);ball(.17,m,x,y,8.3,null,1)}
+/* lô lớp 3 (mờ) */
+(function(){const g=grp(14,0,-11.6);box(7,.05,3.4,'#d8d2c8',0,.03,0,g).castShadow=false;for(const [a,b] of[[-3.4,-1.6],[3.4,-1.6],[-3.4,1.6],[3.4,1.6]])cyl(.06,.06,.8,'#b0a69a',a,.4,b,g,6);
+  cyl(.07,.07,1.5,'#a7784f',0,.75,1.7,g,6);signBox(2.6,.8,'LỚP 3 · SẮP MỞ',fmt(GOAL_PTS)+' điểm',0,1.5,1.75,g,'#b0a69a','#ffffff')})();
+
+/* ---- vùng chạm (vô hình) ---- */
+const hits=[],HM=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+function hitBox(w,h,d,x,y,z,act,list){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),HM);m.position.set(x,y,z);m.userData.act=act;world.add(m);hits.push(m);if(list)list.push(m);return m}
+const MKT={x:-9.2,z:7.15};
+function buildMarket(){const g=grp(MKT.x,0,MKT.z);box(7.4,.06,1.6,'#e9dccd',0,.04,0,g).castShadow=false;
+  const tops=['#ff7f32','#4fb37e','#5fb2e7'],goods=[['#3d9a5f','#6fc08a','#a6cf5f'],['#ffffff','#e23b2e','#f2c94c'],['#c9965a','#f0a58a','#c9a26b']];
+  [-2.4,0,2.4].forEach((dx,i)=>{const st=grp(dx,0,0,g);box(1.9,.75,.8,'#a7784f',0,.38,.15,st);box(2,.06,.9,'#e8d4b2',0,.78,.15,st);
+    for(let k=0;k<3;k++){cyl(.26,.2,.18,'#c9a26b',-.6+k*.6,.9,.15,st,10);for(let b=0;b<3;b++)ball(.09,goods[i][k],-.6+k*.6+(b-1)*.09,1.03,.15+(b%2)*.06,st,0)}
+    cyl(.04,.04,1.7,'#3b4b6b',0,.85,-.35,st,6);const u=cone(1.25,.55,tops[i],0,1.95,-.1,st,10);u.castShadow=true;
+    opAt(st,0,-.55,0,{skin:['#f4c7a1','#e8b48a','#d9a27a'][i],shirt:['#ffffff','#f2b632','#4fb37e'][i],pants:'#3b4b6b',hat:i!==1,hair:'#3b2a20',tail:i===1})});
+  cyl(.06,.06,1.6,'#a7784f',3.9,.8,.5,g,6);signBox(1.8,.6,'CHỢ PHỐ','Mua nguyên liệu',3.9,1.6,.54,g,'#ff7f32','#ffffff');
+  hitBox(8,2.6,2.2,MKT.x,1.2,MKT.z,{t:'market'})}
+function dropHits(list){list.forEach(m=>{world.remove(m);const i=hits.indexOf(m);if(i>=0)hits.splice(i,1)});list.length=0}
+
+/* ---- đất trống mua được ---- */
+const landG={};
+function buildLandSigns(){for(const k in LANDS){const L=LANDS[k];if(landG[k])continue;const g=grp(L.x,0,L.z);
+  box(L.w,.05,L.d,'#d6c7a3',0,.03,0,g).castShadow=false;
+  const n=Math.max(2,Math.round((L.w+L.d)/1.6));for(let i=0;i<=n;i++){const f=i/n;for(const [a,b] of [[-L.w/2+L.w*f,-L.d/2],[-L.w/2+L.w*f,L.d/2]])cyl(.05,.05,.7,'#ff7f32',a,.35,b,g,6)}
+  for(const z of[-L.d/2,L.d/2])box(L.w,.05,.04,'#ff7f32',0,.55,z,g);
+  cyl(.07,.07,1.5,'#a7784f',0,.75,L.d/2-.4,g,6);signBox(2.4,.85,'ĐẤT TRỐNG',fmt(L.cost)+' xu',0,1.55,L.d/2-.36,g,'#fff8f1','#16264a');
+  landG[k]={g,hit:hitBox(L.w,2.6,L.d,L.x,1.2,L.z,{t:'land',k})}}}
+
+/* ---- khu vườn: lưới 6×4 ô, sắp xếp được ---- */
+const cellXZ=c=>[-16.9+(c%COLS)*2.5,-3.4+Math.floor(c/COLS)*2.5];
+const plotXZ=i=>cellXZ(S.plots[i].cell);
+const ghostMat=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.35,depthWrite:false});
+const ghostHot=new THREE.MeshBasicMaterial({color:'#ff7f32',transparent:true,opacity:.55,depthWrite:false});
+const ghosts=[];for(let c=0;c<NCELL;c++){const [x,z]=cellXZ(c),m=new THREE.Mesh(new THREE.BoxGeometry(2.2,.05,2.2),ghostMat);m.position.set(x,.06,z);m.visible=false;m.userData.cell=c;world.add(m);ghosts.push(m)}
+const plot3=[];
+function buildCrop(cg,c){
+  if(c==='tea'){for(const [a,b] of [[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]]){const bg=grp(a,0,b,cg);ball(.42,'#2f8a52',0,.36,0,bg,1);ball(.28,'#3d9a5f',.18,.6,.12,bg,0);ball(.2,'#6fc08a',-.16,.66,-.06,bg,0)}}
+  else if(c==='cane'){for(const [a,b] of [[-.6,-.5],[0,-.55],[.6,-.45],[-.6,.5],[0,.45],[.6,.55]]){const sg=grp(a,0,b,cg);cyl(.07,.08,1.9,'#a6cf5f',0,.95,0,sg,7);for(const y of[.5,1,1.5])cyl(.09,.09,.06,'#6fa23a',0,y,0,sg,7);const l=box(.7,.03,.12,'#4f9a3a',.25,1.85,0,sg);l.rotation.z=-.5;const l2=box(.6,.03,.12,'#5fae44',-.2,1.75,0,sg);l2.rotation.z=.6}}
+  else if(c==='tomato'){for(const [a,b] of [[-.55,-.45],[.55,-.45],[-.55,.5],[.55,.5]]){const tg=grp(a,0,b,cg);cyl(.03,.03,1.2,'#a7784f',.12,.6,0,tg,5);ball(.3,'#3d9a5f',0,.55,0,tg,1);ball(.22,'#4fa36b',-.05,.85,.05,tg,0);
+    for(const [u,v,w] of [[.2,.5,.15],[-.18,.42,.12],[.05,.75,.24],[-.12,.68,-.2]])ball(.1,'#e23b2e',u,v,w,tg,1)}}
+  else{for(const [a,b] of [[-.55,-.5],[.5,-.5],[0,0],[-.5,.5],[.55,.5]]){const pg=grp(a,0,b,cg);ball(.32,'#5fae44',0,.32,0,pg,1);ball(.2,'#7fc65a',.12,.5,.08,pg,0);ball(.11,'#c9965a',.25,.07,.18,pg,0);ball(.09,'#b9844a',-.22,.06,.2,pg,0)}}}
+function makePlot(i){const p=S.plots[i],[x,z]=plotXZ(i),g=grp(x,0,z);
+  box(2.1,.24,2.1,'#a7784f',0,.12,0,g);for(const k of[-.6,0,.6])box(1.9,.06,.24,'#8a5f3b',0,.26,k,g);
+  const cg=grp(0,.26,0,g);buildCrop(cg,p.c);plot3[i]={g,cg,hit:hitBox(2.3,2.6,2.3,x,1.2,z,{t:'plot',i}),c:p.c}}
+function placePlot(i,lift=0){const [x,z]=plotXZ(i),p=plot3[i];if(!p)return;p.g.position.set(x,lift,z);p.hit.position.set(x,1.2,z)}
+function rebuildPlots(){plot3.forEach(p=>{world.remove(p.g);dropHits([p.hit])});plot3.length=0}
+
+/* ---- chuồng bò ---- */
+const PAST={x0:-2.6,x1:5.6,z0:-8.6,z1:-3.1};
+(function fence(){const W='#ffffff',P='#e8d4b2';
+  const seg=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0),n=Math.ceil(L/1.1);for(let k=0;k<=n;k++){const x=x0+(x1-x0)*k/n,z=z0+(z1-z0)*k/n;box(.16,1,.16,P,x,.5,z)}
+    for(const y of[.45,.82]){const r=box(L,.09,.07,W,(x0+x1)/2,y,(z0+z1)/2);r.rotation.y=-Math.atan2(z1-z0,x1-x0)}};
+  seg(PAST.x0,PAST.z0,PAST.x1,PAST.z0);seg(PAST.x0,PAST.z0,PAST.x0,PAST.z1);seg(PAST.x1,PAST.z0,PAST.x1,PAST.z1);
+  seg(PAST.x0,PAST.z1,.8,PAST.z1);seg(2.4,PAST.z1,PAST.x1,PAST.z1);
+  box(7.8,.04,5.2,'#c7e59a',1.5,.02,-5.85).castShadow=false;
+  const hay=cyl(.6,.6,.9,'#f2c94c',-1.6,.6,-7.7,null,14);hay.rotation.z=Math.PI/2;
+  box(1.6,.5,.6,'#8a5f3b',4.4,.25,-7.9);box(1.4,.06,.45,'#5fb2e7',4.4,.48,-7.9);
+  const b=grp(.6,0,-10);box(3,2,2,'#e7a28c',0,1,0,b);const r1=box(3.4,.12,1.5,'#c62a22',0,2.35,-.5,b);r1.rotation.x=.55;const r2=box(3.4,.12,1.5,'#c62a22',0,2.35,.5,b);r2.rotation.x=-.55;box(1,1.3,.06,'#fff1d9',0,.65,1.02,b);
+})();
+function cowTex(seed){let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  return tex((c,w,h)=>{c.fillStyle='#fbfaf5';c.fillRect(0,0,w,h);c.fillStyle='#1f2533';
+    for(let i=0;i<9;i++){const x=rnd()*w,y=h*.18+rnd()*h*.55,r=16+rnd()*34;for(let k=0;k<7;k++){c.beginPath();c.ellipse(x+(rnd()-.5)*r*1.6,y+(rnd()-.5)*r,r*(.5+rnd()*.5),r*(.4+rnd()*.4),rnd()*3,0,6.3);c.fill()}}},512,256)}
+const COWTEX=[cowTex(11),cowTex(97),cowTex(1234),cowTex(555)].map(t=>new THREE.MeshStandardMaterial({map:t,roughness:.78}));
+const COWXZ=[[-.6,-5.9],[1.9,-7],[3.9,-5.6],[1.4,-4.5]];
+const cow3=[];
+function makeCow(i){
+  const [x,z]=COWXZ[i],root=grp(x,0,z),body=grp(0,0,0,root),m=COWTEX[i%4],W='#fbfaf5',PK='#e9a3a0',DK='#2b2b2b';
+  sph(.5,m,0,1.06,0,body,1.5,.86,.82);sph(.42,m,-.52,1.1,0,body,1,1.04,1.02);sph(.4,m,.46,1.04,0,body,1,1.05,1);
+  sph(.17,PK,-.22,.66,0,body,1.15,.75,1.05);for(const [a,b] of[[-.3,.07],[-.3,-.07],[-.14,.07],[-.14,-.07]])scyl(.025,.02,.1,PK,a,.53,b,body);
+  const legs=[];for(const [a,b] of [[.5,.22],[.5,-.22],[-.55,.22],[-.55,-.22]]){const lg=grp(a,.82,b,body);scyl(.1,.075,.46,W,0,-.22,0,lg);scyl(.065,.06,.26,W,0,-.56,0,lg);scyl(.07,.075,.09,DK,0,-.74,0,lg);legs.push(lg)}
+  const nk=grp(.72,1.18,0,body);sph(.26,m,.12,.02,0,nk,1.3,1,.88);
+  const hd=grp(.36,.08,0,nk);sph(.2,W,.05,0,0,hd,1.35,1,.88);sph(.16,'#1f2533',-.02,.07,.1,hd,.9,.7,.55);
+  sph(.14,PK,.27,-.08,0,hd,.95,.78,1.08);sph(.025,DK,.38,-.05,.05,hd);sph(.025,DK,.38,-.05,-.05,hd);
+  sph(.035,DK,.14,.07,.155,hd);sph(.035,DK,.14,.07,-.155,hd);
+  for(const sd of[1,-1]){const e=sph(.1,W,-.04,.08,.24*sd,hd,.45,.32,1);e.rotation.x=.35*sd;const hn=add(new THREE.Mesh(geo('horn',()=>new THREE.ConeGeometry(.035,.17,10)),smat('#e8dcc0')),-.05,.19,.11*sd,hd);hn.rotation.x=-.5*sd}
+  const tl=grp(-.95,1.22,0,body);scyl(.018,.014,.72,W,0,-.36,0,tl);sph(.06,'#1f2533',0,-.74,0,tl,.8,1.4,.8);tl.rotation.z=-.25;
+  root.rotation.y=-.7+i*.6;
+  cow3[i]={root,body,legs,nk,tl,hit:hitBox(2.1,2.4,2.1,x,1.1,z,{t:'cow',i}),pos:new THREE.Vector3(x,0,z),goal:null,graze:Math.random()*5,wait:2+Math.random()*4,hold:0,t:Math.random()*9}}
+function cowTick(c,dt){c.t+=dt;c.tl.rotation.x=Math.sin(c.t*2.2)*.35;c.hold=Math.max(0,c.hold-dt);let mv=false;
+  if(c.goal&&!c.hold){const d=c.goal.clone().sub(c.pos),L=d.length();if(L<.05){c.goal=null;c.wait=3+Math.random()*6}else{const st=Math.min(L,.55*dt);c.pos.addScaledVector(d,st/L);mv=true;
+    let a=Math.atan2(-d.z,d.x)-c.root.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));c.root.rotation.y+=a*Math.min(1,dt*2)}}
+  else{c.wait-=dt;if(c.wait<=0&&!c.hold){c.goal=new THREE.Vector3(PAST.x0+1.2+Math.random()*(PAST.x1-PAST.x0-2.4),0,PAST.z0+1.2+Math.random()*(PAST.z1-PAST.z0-2.2))}}
+  const s=mv?Math.sin(c.t*6)*.32:0;c.legs[0].rotation.z=s;c.legs[3].rotation.z=s;c.legs[1].rotation.z=-s;c.legs[2].rotation.z=-s;
+  const grazing=!mv&&Math.sin(c.t*.4+c.graze)>.1;c.nk.rotation.z+=((grazing?-.75:Math.sin(c.t*.9)*.08)-c.nk.rotation.z)*Math.min(1,dt*2.5);
+  c.body.position.y=mv?Math.abs(Math.sin(c.t*6))*.025:Math.sin(c.t*1.3)*.008;
+  c.root.position.copy(c.pos);c.hit.position.set(c.pos.x,1.1,c.pos.z)}
+
+/* ---- tiệm trà sữa & đất xây ---- */
+const CTR=[{x:5,z:.9,stand:[5,.18],face:0,slot:k=>[5,2.25+k*1.05]},{x:8,z:.9,stand:[8,.18],face:0,slot:k=>[8,2.25+k*1.05]},
+  {x:-.7,z:5.5,stand:[-.7,4.8],face:0,slot:k=>k<2?[-.7,6.45+k*.95]:[-.7-(k-1)*.95,7.4]}];
+const shopG=grp(),siteG=grp(),c2G=grp();
+let menuMesh=null,signMesh=null;
+function drawMenu(){return tex((c,w,h)=>{c.fillStyle='#16264a';c.fillRect(0,0,w,h);c.fillStyle='#fff';c.font='800 40px Gilroy, sans-serif';c.fillText('MENU',28,58);c.font='700 27px Gilroy, sans-serif';
+  const rows=menuOn('shop').map(k=>MENU[k].n+' · '+MENU[k].price+' xu');rows.forEach((r,i)=>c.fillText(r,28,108+i*44));if(rows.length<2){c.fillStyle='#fdcdaf';c.fillText('Món mới · sắp có',28,108+rows.length*44)}},420,250)}
+function drawSign(){return tex((c,w,h)=>{c.fillStyle='#16264a';c.beginPath();c.roundRect(0,0,w,h,40);c.fill();c.fillStyle='#ff7f32';c.fillRect(0,h-18,w,18);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';const t=('TRÀ SỮA '+brand()).toUpperCase();fitText(c,t,w-50,74);c.fillText(t,w/2,h/2-6)},640,150)}
+function refreshSign(){const set=(m,t)=>{if(m){m.material[4].map=t;m.material[4].needsUpdate=true}};set(signMesh,drawSign());if(storeSign)set(storeSign,storeSign.userData.draw());if(plkSign)set(plkSign,label('ĐỒN ĐIỀN TRÀ '+brand().toUpperCase(),'Pleiku, Gia Lai',720,160,'#3d9a5f','#ffffff'))}
+(function shop(){const g=shopG;
+  box(6.6,.16,4.3,'#fff3e6',6.5,.08,-.75,g);for(let x=3.6;x<9.6;x+=.8)box(.02,.01,4.2,'#f1e2d3',x,.17,-.75,g);
+  box(6.6,3,.25,'#fff1d9',6.5,1.5,-2.9,g);box(.25,3,2.4,'#f9cdbe',3.3,1.5,-1.8,g);box(.25,3,2.4,'#f9cdbe',9.7,1.5,-1.8,g);
+  box(7,.3,3.6,'#e7a28c',6.5,3.1,-1.4,g);box(7.1,.12,3.7,'#c97a62',6.5,3.3,-1.4,g);
+  const stripe=tex((c,w,h)=>{for(let i=0;i<16;i++){c.fillStyle=i%2?'#ffffff':'#ff7f32';c.fillRect(i*w/16,0,w/16,h)}},512,64);
+  const aw=box(7,.08,.6,new THREE.MeshStandardMaterial({map:stripe,roughness:.9}),6.5,3.4,.55,g);aw.rotation.x=.3;
+  for(let i=0;i<13;i++){const s=cyl(.18,.18,.08,i%2?'#ffffff':'#ff7f32',3.25+i*.5,3.22,.86,g,10);s.rotation.x=Math.PI/2}
+  signMesh=box(3.6,.84,.14,'#16264a',6.5,3.8,.35,g);signMesh.material=faceMat(drawSign(),'#16264a');
+  menuMesh=box(2.2,1.3,.05,'#16264a',6.5,2.15,-2.75,g);menuMesh.material=new THREE.MeshStandardMaterial({map:drawMenu()});
+  box(5.8,.95,.6,'#e8d4b2',6.5,.48,-2.4,g);box(5.9,.08,.7,'#ffffff',6.5,.99,-2.4,g);
+  for(const x of[4.4,5.2,7.8,8.6]){cyl(.25,.25,.7,'#c9d3e0',x,1.38,-2.4,g,12);cyl(.07,.07,.12,'#16264a',x,1.78,-2.4,g,8)}
+  for(let i=0;i<5;i++)cyl(.11,.09,.26,'#ffffff',6+i*.05,1.16+i*.2,-2.3,g,10);
+  const pot=grp(9.2,0,1.7,g);cyl(.35,.28,.6,'#ff7f32',0,.3,0,pot,10);ball(.5,'#4fa36b',0,.9,0,pot,1);
+  const counter=(cx,p)=>{box(2.3,1,.8,'#16264a',cx,.58,.9,p);box(2.45,.12,.95,'#ff7f32',cx,1.12,.9,p);
+    for(const dx of[-.6,.6]){const c=grp(cx+dx,1.18,.85,p);cyl(.12,.1,.36,'#e9c9a0',0,.18,0,c,10);cyl(.11,.11,.16,'#c98a55',0,.1,0,c,10);cyl(.13,.13,.04,'#ff7f32',0,.37,0,c,10);const st=cyl(.02,.02,.3,'#16264a',.04,.5,0,c,5);st.rotation.z=-.3}
+    cyl(.18,.2,.06,'#ffffff',cx,1.2,.75,p,12)};
+  counter(CTR[0].x,g);counter(CTR[1].x,c2G);g.add(c2G);
+})();
+(function site(){const g=siteG;box(6.6,.05,4.3,'#d9c3a3',6.5,.03,-.75,g);
+  for(const [x,z] of [[3.3,-2.9],[9.7,-2.9],[3.3,1.4],[9.7,1.4],[6.5,-2.9],[6.5,1.4],[3.3,-.75],[9.7,-.75]]){cyl(.07,.07,.9,'#ff7f32',x,.45,z,g,6);cone(.18,.25,'#ffffff',x,.95,z,g,8)}
+  for(const [x0,z0,x1,z1] of [[3.3,-2.9,9.7,-2.9],[3.3,1.4,9.7,1.4],[3.3,-2.9,3.3,1.4],[9.7,-2.9,9.7,1.4]]){const r=box(Math.hypot(x1-x0,z1-z0),.05,.05,'#ff7f32',(x0+x1)/2,.75,(z0+z1)/2,g);r.rotation.y=-Math.atan2(z1-z0,x1-x0)}
+  for(let i=0;i<6;i++)box(.5,.25,.25,'#c97a62',5+(i%3)*.52,.13+Math.floor(i/3)*.26,-1.6,g);
+  cyl(.06,.06,1.4,'#a7784f',7.5,.7,1.2,g,6);const b=box(1.7,.7,.06,'#a7784f',7.5,1.35,1.25,g);b.material=faceMat(label('ĐẤT XÂY TIỆM','Trà sữa · '+SHOP_COST+' xu'),'#a7784f')})();
+hitBox(6.6,3.5,4.4,6.5,1.5,-.75,{t:'shopsite'});
+const cHit=[hitBox(2.6,2.6,7,CTR[0].x,1.2,3.6,{t:'counter',i:0}),hitBox(2.6,2.6,7,CTR[1].x,1.2,3.6,{t:'counter',i:1}),null];
+
+/* ---- xe tải Ahamove & tàu ---- */
+const trucks=[],ships=[],puffs=[];
+const truckSide=tex((c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.fillStyle='#ff7f32';c.fillRect(0,h*.62,w,h*.16);c.fillStyle='#16264a';c.font='800 58px Gilroy, sans-serif';c.textAlign='center';c.fillText('AHAMOVE',w/2,h*.48)},512,200);
+function makeTruck(p){const g=grp(0,0,0,p);
+  const cargo=box(2.4,1.3,1.2,'#ffffff',-.4,1.05,0,g);const sm=new THREE.MeshStandardMaterial({map:truckSide,roughness:.6});cargo.material=[mat('#fff'),mat('#fff'),mat('#fff'),mat('#fff'),sm,sm];
+  box(.9,1,1.15,'#ff7f32',1.25,.85,0,g);box(.05,.45,.95,'#9fd2f0',1.71,1.05,0,g);box(.92,.12,1.2,'#16264a',1.25,1.38,0,g);
+  for(const [a,b] of [[-1.1,.58],[-1.1,-.58],[1.2,.58],[1.2,-.58]]){const w=cyl(.28,.28,.2,'#16264a',a,.3,b,g,14);w.rotation.x=Math.PI/2}
+  const crates=grp(0,0,0,g);for(let i=0;i<4;i++)box(.4,.35,.4,'#e9c27e',-1.9,.2+Math.floor(i/2)*.36,(i%2-.5)*.45,crates);crates.visible=false;g.userData.crates=crates;
+  return g}
+const ROUTES={
+  C:port=>[[-25,9.6],[-19.8,9.6],[-19.8,-8.4],{p:[-14.2,-8.4],stop:3.5,txt:'Ahamove lấy trà khô'},[-19.8,-8.4],[-19.8,9.6],...(port?[[15,9.6],[15,12.3],{p:[15.6,12.3],stop:2.5,txt:'Bốc hàng lên tàu',fn:'ship'},[25,12.3]]:[[25,9.6]])],
+  A:()=>[[-25,9.6],[14,9.6],{p:[14,7.4],stop:3.5,txt:'Ahamove lấy nguyên liệu'},[14,9.6],[25,9.6]],
+  B:()=>[[25,9.6],[18.6,9.6],{p:[18.6,-4.6],stop:3.5,txt:'Ahamove lấy thịt gà'},[18.6,9.6],...(S.ff.store?[{p:[0.4,9.6],stop:2.5,txt:'Giao tới Gà Rán '+brand()}]:[]),[-25,9.6]],
+  W:()=>[[-25,9.6],{p:[-6,9.6],stop:2.5,txt:'Ahamove giao sỉ trà'},[25,9.6]]};
+function dispatch(kind,arg){if(trucks.length>=5)return;const pts=ROUTES[kind](arg).map(x=>Array.isArray(x)?{p:x}:x);const g=makeTruck();g.position.set(pts[0].p[0],0,pts[0].p[1]);trucks.push({g,pts,i:1,wait:0,kind})}
+function truckTick(t,dt){const w=t.pts[t.i];if(!w){world.remove(t.g);return false}
+  if(t.wait>0){t.wait-=dt;t.g.userData.crates.visible=true;if(t.wait<=0){if(w.fn==='ship')sendShip();t.i++}return true}
+  const d=new THREE.Vector3(w.p[0]-t.g.position.x,0,w.p[1]-t.g.position.z),L=d.length(),st=6*dt;
+  if(L>.01){t.g.rotation.y=Math.atan2(-d.z,d.x)}
+  if(L<=st){t.g.position.set(w.p[0],0,w.p[1]);if(w.stop)t.wait=w.stop;else t.i++}else t.g.position.addScaledVector(d,st/L);return true}
+function sendShip(){const g=grp(15,0,19.5);box(6,1,1.8,'#16264a',0,.1,0,g);box(6.2,.2,1.9,'#c62a22',0,-.35,0,g);const bow=box(1.3,1,1.3,'#16264a',3.3,.1,0,g);bow.rotation.y=Math.PI/4;bow.scale.set(1,1,.9);
+  for(let i=0;i<8;i++)box(1.1,.5,.75,['#ff7f32','#4fb37e','#5fb2e7','#f2b632'][i%4],-2+(i%4)*1.15,.85+Math.floor(i/4)*.5,i%2?.4:-.4,g);
+  box(.9,1.4,1.4,'#ffffff',-2.7,1.2,0,g);box(.95,.2,1.45,'#16264a',-2.7,1.95,0,g);g.rotation.y=-.35;ships.push({g,t:0})}
+
+/* ---- công nhân trang trí (vận hành dây chuyền) ---- */
+const ops=[];
+function opAt(p,x,z,face,look){const P=makePerson(look);p.add(P.g);P.g.position.set(x,0,z);P.g.rotation.y=face;const o={P,cd:Math.random()};ops.push(o);return o}
+const OPLOOK={skin:'#e8b48a',shirt:'#5fb2e7',pants:'#16264a',cap:'#ffffff',apron:'#ffffff'};
+
+buildMarket();
+/* ---- Hướng 3: trang trại gà ---- */
+const pathG={},pathHits={C:[],A:[],B:[],S:[]},pathOps={C:[],B:[]};
+let pens3=[],chickens=[],wastePiles=[],hut3=null,trash3=null,pluckG=null,belts=[];
+let storeG=null,bigFry=null,storeSign=null,plkSign=null;
+function makeChicken(p,x,z,brown){const g=grp(x,0,z,p),c=brown?'#c97a3a':'#fbfaf5';
+  sph(.17,c,0,.3,0,g,1.25,1,.9);sph(.1,c,-.2,.4,0,g,.8,1.3,.6);const h=grp(.17,.47,0,g);sph(.09,c,0,0,0,h);
+  for(const dx of[-.04,0,.04])sph(.03,'#e23b2e',dx,.09,0,h);const bk=add(new THREE.Mesh(geo('beak',()=>new THREE.ConeGeometry(.03,.08,8)),smat('#f2b632')),.1,-.01,0,h);bk.rotation.z=-Math.PI/2;
+  sph(.025,'#e23b2e',.08,-.06,0,h);sph(.015,'#16264a',.05,.03,.06,h);sph(.015,'#16264a',.05,.03,-.06,h);
+  for(const dz of[-.06,.06])scyl(.012,.012,.18,'#f2b632',0,.1,dz,g);
+  return {g,h,pos:new THREE.Vector3(x,0,z),goal:null,t:Math.random()*9,home:new THREE.Vector3(x,0,z)}}
+function belt(p,x,z,len,col){const b=grp(x,0,z,p);box(len,.5,.6,'#9aa6b8',0,.4,0,b);box(len+.1,.05,.45,'#2b2b2b',0,.67,0,b);for(const s of[-1,1])cyl(.15,.15,.6,'#c9d3e0',s*len/2,.55,0,b,10).rotation.x=Math.PI/2;
+  const items=[];for(let i=0;i<5;i++)items.push(box(.25,.18,.25,col,0,.78,0,b));const o={b,items,len,t:0};belts.push(o);return o}
+function buildB(){const L=LANDS.B,g=pathG.B=grp();const H=pathHits.B;
+  [12.2,15.8].forEach((px,i)=>{const pg=grp(px,0,-8.3,g);
+    box(2,1.3,1.4,i?'#f9cdbe':'#fce3b0',0,.75,0,pg);const r1=box(2.3,.1,1,'#c62a22',0,1.62,-.35,pg);r1.rotation.x=.6;const r2=box(2.3,.1,1,'#c62a22',0,1.62,.35,pg);r2.rotation.x=-.6;
+    box(.5,.5,.05,'#3b2a20',.4,.45,.72,pg);const rp=box(.35,.05,.9,'#a7784f',.4,.25,1.1,pg);rp.rotation.x=.45;
+    signBox(1.4,.4,i?'GÀ THỊT':'GÀ ĐẺ','',-.35,1.1,.71,pg);
+    box(3,.04,2.4,'#e3d29a',0,.02,1.9,pg).castShadow=false;for(const sx of[-1.5,1.5])box(.06,.5,2.4,'#ffffff',sx,.25,1.9,pg);box(3,.5,.06,'#ffffff',0,.25,3.1,pg);
+    for(let k=0;k<8;k++){const c=makeChicken(pg,-1.1+(k%4)*.7,1.4+Math.floor(k/4)*.8,i===1||k%3===2);c.pen=i;c.k=k;chickens.push(c)}
+    for(let k=0;k<3;k++){const w=ball(.16,'#6b4a2b',-1+k*.9,.1,2.7,pg,0);w.scale.y=.5;wastePiles.push(w)}
+    pens3[i]={x:px,z:-8.3};hitBox(3.2,2.4,3.8,px,1.1,-7.3,{t:'pen',i},H)});
+  hut3={x:12.4,z:-2.9};const hg=grp(hut3.x,0,hut3.z,g);box(2.4,1.6,1.3,'#ffffff',0,.8,0,hg);box(2.6,.15,1.5,'#5fb2e7',0,1.65,0,hg);box(.6,1,.05,'#5fb2e7',.7,.5,.66,hg);
+  signBox(1.4,.36,'SƠ CHẾ GÀ','',-.4,1.25,.67,hg);hitBox(2.6,2.2,1.8,hut3.x,1,hut3.z,{t:'hut'},H);
+  pluckG=grp(hut3.x-2.6,0,hut3.z+.1,g);belt(pluckG,0,0,2,'#f0a58a');pathOps.B.push(opAt(pluckG,0,.7,Math.PI,OPLOOK));pluckG.visible=false;
+  trash3={x:16.4,z:-2.6};const tg=grp(trash3.x,0,trash3.z,g);box(.9,.8,.7,'#4fb37e',0,.4,0,tg);box(1,.1,.8,'#3d9a5f',0,.85,0,tg);hitBox(1.4,1.6,1.4,trash3.x,.8,trash3.z,{t:'trash'},H)}
+function buildStore(){const g=storeG=grp(),X=-.7,H=pathHits.S;
+  box(3.8,.14,3,'#fff3e6',X,.07,4.5,g);box(3.8,2.6,.2,'#ffffff',X,1.3,3,g);box(.2,2.6,1.8,'#c62a22',X-1.9,1.3,3.8,g);box(.2,2.6,1.8,'#c62a22',X+1.9,1.3,3.8,g);
+  box(4.2,.25,2.2,'#c62a22',X,2.7,3.9,g);
+  const st=tex((c,w,h)=>{for(let i=0;i<12;i++){c.fillStyle=i%2?'#ffffff':'#c62a22';c.fillRect(i*w/12,0,w/12,h)}},384,64);
+  const aw=box(4.2,.08,.7,new THREE.MeshStandardMaterial({map:st,roughness:.9}),X,2.9,5.25,g);aw.rotation.x=.3;
+  const sg=tex((c,w,h)=>{c.fillStyle='#c62a22';c.beginPath();c.roundRect(0,0,w,h,36);c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';const t=('GÀ RÁN '+brand()).toUpperCase();fitText(c,t,w-40,70);c.fillText(t,w/2,h/2+2)},560,140);
+  storeSign=box(2.8,.7,.12,'#c62a22',X,3.25,4.95,g);storeSign.material=faceMat(sg,'#c62a22');storeSign.userData.draw=()=>tex((c,w,h)=>{c.fillStyle='#c62a22';c.beginPath();c.roundRect(0,0,w,h,36);c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';const t=('GÀ RÁN '+brand()).toUpperCase();fitText(c,t,w-40,70);c.fillText(t,w/2,h/2+2)},560,140);
+  box(2.2,1,.7,'#c62a22',X,.55,5.5,g);box(2.35,.12,.85,'#ffffff',X,1.1,5.5,g);for(const dx of[-.5,.5])box(.4,.2,.3,'#d98a2b',X+dx,1.25,5.45,g);
+  box(3.4,.9,.6,'#c9d3e0',X,.45,3.4,g);for(const dx of[-.9,0,.9])box(.7,.08,.45,'#f2c94c',X+dx,.92,3.4,g);
+  bigFry=grp(X+1.45,0,3.45,g);box(.7,1.3,.7,'#9aa6b8',0,.65,0,bigFry);box(.55,.1,.5,'#f2c94c',0,1.31,0,bigFry);cyl(.05,.05,.5,'#16264a',0,1.6,-.25,bigFry,6);bigFry.visible=false;
+  hitBox(3.6,2.4,1.6,X,1.2,3.9,{t:'fry'},H);cHit[2]=hitBox(2.6,2.6,3.6,X,1.2,6.6,{t:'counter',i:2},H)}
+/* ---- Hướng 1: xưởng trà, dây chuyền, Pleiku ---- */
+let fac3=null,machG=null;const lot3=[];
+function buildC(){const g=pathG.C=grp(),cx=LANDS.C.x,cz=LANDS.C.z,H=pathHits.C;
+  const f=grp(cx-1.6,0,cz-.6,g);box(4.6,2.4,2.4,'#e9f3e1',0,1.2,0,f);box(4.9,.2,2.7,'#3d9a5f',0,2.5,0,f);
+  cyl(.28,.34,1.8,'#c9d3e0',1.6,3.2,-.6,f,12);box(1.4,1.6,.06,'#16264a',-.9,.8,1.22,f);signBox(2,.5,'XƯỞNG TRÀ','',.9,1.9,1.23,f);
+  for(let k=0;k<3;k++){const r=grp(cx+2.6,0,cz-1.5+k*.9,g);for(const sx of[-.7,.7])box(.06,1.3,.06,'#a7784f',sx,.65,0,r);for(let y=0;y<3;y++)box(1.5,.04,.6,y%2?'#5c8a3a':'#7a6a3a',0,.4+y*.38,0,r)}
+  pathOps.C.push(opAt(g,cx+2.6,cz+1.2,Math.PI,{...OPLOOK,shirt:'#3d9a5f'}));
+  for(let k=0;k<5;k++)ball(.25,'#c9a26b',cx+4,.25+Math.floor(k/3)*.38,cz-1.5+(k%3)*.45,g,1);
+  machG=grp(0,0,0,g);belt(machG,cx-1.6,cz+1.35,3.8,'#5fae44');box(.9,1.3,.9,'#c9d3e0',cx+.9,.65,cz+1.35,machG);box(.9,.9,.9,'#9aa6b8',cx-4,.45,cz+1.35,machG);
+  for(const dx of[-2.6,-1.2,.2])pathOps.C.push(opAt(machG,cx+dx,cz+2.05,Math.PI,OPLOOK));machG.visible=false;
+  fac3={x:cx-1.6,z:cz-.6,chim:new THREE.Vector3(cx,4.2,cz-1.2)};hitBox(LANDS.C.w,3,LANDS.C.d,cx,1.4,cz,{t:'path',k:'C'},H)}
+const PLK={x:-28,z:-5};
+(function pleiku(){const g=grp();
+  box(14,.5,15,'#b5532a',PLK.x,-.15,PLK.z,g).castShadow=false;
+  plkSign=signBox(3.6,.8,'ĐỒN ĐIỀN TRÀ '+brand().toUpperCase(),'Pleiku, Gia Lai',PLK.x+5.2,1.5,PLK.z+7.1,g,'#3d9a5f');cyl(.07,.07,1.5,'#a7784f',PLK.x+5.2,.75,PLK.z+7.05,g,6);
+  for(let k=0;k<4;k++){const lx=PLK.x-3.3+(k%2)*6.6,lz=PLK.z-3.5+Math.floor(k/2)*7,lg=grp(lx,0,lz,g),rows=grp(0,0,0,lg);
+    for(let r=0;r<5;r++){const h=add(new THREE.Mesh(geo('hedge',()=>new THREE.CapsuleGeometry(.38,4.2,4,8)),mat('#2f7d4a')),0,.45,-2.2+r*1.1,rows);h.rotation.z=Math.PI/2;
+      for(let b=0;b<6;b++)ball(.16,'#5fae44',-2+b*.8,.78,-2.2+r*1.1,rows,0)}
+    const empty=grp(0,0,0,lg);for(const [a,b] of[[-2.8,-2.8],[2.8,-2.8],[-2.8,2.8],[2.8,2.8]])cyl(.06,.06,.8,'#ff7f32',a,.4,b,empty,6);
+    lot3[k]={rows,empty,x:lx,z:lz};hitBox(6,2,6.5,lx,.8,lz,{t:'lotP',i:k})}})();
+function buildA(){const g=pathG.A=grp(),L=LANDS.A,H=pathHits.A;const w=grp(L.x,0,L.z-.6,g);
+  box(5,2.6,2.8,'#fff1d9',0,1.3,0,w);box(5.3,.25,3.1,'#16264a',0,2.7,0,w);
+  box(2.2,1.8,.06,'#ff7f32',-.2,.9,1.42,w);for(let k=0;k<6;k++)box(2.2,.04,.07,'#e05a00',-.2,.3+k*.3,1.45,w);
+  signBox(2.2,.5,'KHO AHAMOVE','',1.4,2.1,1.43,w);for(let i=0;i<5;i++)box(.6,.5,.6,'#e9c27e',-2.2+(i%3)*.65,.25+Math.floor(i/3)*.5,1.8,w);
+  const tk=makeTruck(g);tk.position.set(L.x+2.6,0,L.z+1.6);tk.rotation.y=Math.PI;hitBox(L.w,3,L.d,L.x,1.4,L.z,{t:'path',k:'A'},H)}
+const BUILT={};
+function buildPathK(k){if(BUILT[k])return;BUILT[k]=true;if(landG[k])landG[k].g.visible=false;if(k==='C')buildC();else if(k==='A')buildA();else if(k==='B')buildB();if(menuMesh)menuMesh.material.map=drawMenu()}
+function unbuildPathK(k){if(!BUILT[k])return;BUILT[k]=false;world.remove(pathG[k]);dropHits(pathHits[k]);if(landG[k])landG[k].g.visible=true;
+  if(k==='B'){pens3=[];chickens=[];wastePiles=[];hut3=trash3=pluckG=null;belts=belts.filter(b=>!isIn(b.b,pathG.B));if(storeG){world.remove(storeG);storeG=null;dropHits(pathHits.S);cHit[2]=null}}
+  if(k==='C'){fac3=null;machG=null;belts=belts.filter(b=>!isIn(b.b,pathG.C))}
+  ops.splice(0,ops.length,...ops.filter(o=>!pathOps[k]||!pathOps[k].includes(o)));if(pathOps[k])pathOps[k].length=0;if(menuMesh)menuMesh.material.map=drawMenu()}
+function isIn(o,root){while(o){if(o===root)return true;o=o.parent}return false}
+
+/* =================== NHÂN VẬT =================== */
+function makePerson(o){
+  const g=new THREE.Group();world.add(g);const legs=[],arms=[];
+  for(const sx of[-.13,.13]){const pv=grp(sx,.72,0,g);box(.2,.62,.22,o.pants,0,-.31,0,pv);box(.22,.12,.3,'#3b2a20',0,-.63,.04,pv);legs.push(pv)}
+  box(.6,.62,.36,o.shirt,0,1.03,0,g);
+  if(o.apron){box(.52,.52,.03,o.apron,0,.94,.19,g);box(.24,.08,.035,'#ffffff',0,1.1,.2,g)}
+  for(const sx of[-.38,.38]){const pv=grp(sx,1.3,0,g);box(.15,.5,.16,o.shirt,0,-.22,0,pv);ball(.085,o.skin,0,-.5,0,pv,0);arms.push(pv)}
+  const head=grp(0,1.64,0,g);ball(.3,o.skin,0,0,0,head,1);
+  box(.05,.08,.02,'#16264a',-.1,.02,.285,head);box(.05,.08,.02,'#16264a',.1,.02,.285,head);
+  ball(.05,'#f9a8a0',-.17,-.08,.23,head,0);ball(.05,'#f9a8a0',.17,-.08,.23,head,0);
+  if(o.hat){cone(.62,.36,'#e7c77f',0,.32,0,head,18);cyl(.6,.6,.03,'#d6a752',0,.15,0,head,18)}
+  else if(o.cap){const c=ball(.31,o.cap,0,.12,0,head,1);c.scale.set(1.02,.6,1.02);box(.32,.04,.2,o.cap,0,.1,.3,head)}
+  else{const h=ball(.32,o.hair,0,.12,-.06,head,1);h.scale.set(1.03,.82,1.02);
+    if(o.tail){ball(.15,o.hair,0,.02,-.34,head,0);ball(.11,o.hair,0,-.16,-.4,head,0);ball(.07,'#ff7f32',0,.12,-.33,head,0)}}
+  if(o.basket)cyl(.22,.16,.3,'#c9a26b',0,1,-.32,g,10);
+  return {g,legs,arms,head,t:Math.random()*6,work:0}}
+function animP(P,moving,dt){
+  P.t+=dt*(moving?11:2.5);const s=moving?Math.sin(P.t)*.75:0;
+  P.legs[0].rotation.x=s;P.legs[1].rotation.x=-s;P.arms[0].rotation.x=-s*.8;P.arms[1].rotation.x=s*.8;
+  if(P.work>0){P.work-=dt;const w=-2.3+Math.sin(P.work*22)*.35;P.arms[0].rotation.x=w;P.arms[1].rotation.x=w}
+  P.head.position.y=1.64+(moving?Math.abs(Math.sin(P.t))*.04:Math.sin(P.t)*.015)}
+class Agent{
+  constructor(P,x,z,speed){this.P=P;this.pos=new THREE.Vector3(x,0,z);this.path=[];this.speed=speed;this.cb=null;this.wait=0;this.after=null;this.face=0;P.g.position.copy(this.pos)}
+  go(pts,cb){this.path=pts.map(p=>new THREE.Vector3(p[0],0,p[1]));this.cb=cb||null}
+  idle(){return !this.path.length&&this.wait<=0}
+  update(dt){let mv=false;
+    if(this.wait>0){this.wait-=dt;if(this.wait<=0&&this.after){const a=this.after;this.after=null;a()}}
+    else if(this.path.length){const t=this.path[0],d=t.clone().sub(this.pos),L=d.length(),st=this.speed*dt;
+      if(L<=st||L<1e-4){this.pos.copy(t);this.path.shift();if(!this.path.length&&this.cb){const c=this.cb;this.cb=null;c()}}
+      else{this.pos.addScaledVector(d,st/L);mv=true;this.face=Math.atan2(d.x,d.z)}}
+    let a=this.face-this.P.g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));this.P.g.rotation.y+=a*Math.min(1,dt*12);
+    this.P.g.position.copy(this.pos);animP(this.P,mv,dt)}
+  dispose(){if(this.P.g.parent)this.P.g.parent.remove(this.P.g)}}
+const zoneOf=(x,z)=>z<PAST.z1&&x>PAST.x0&&x<PAST.x1?'past':(x>3.3&&x<9.7&&z>-2.9&&z<.4?'shop':(x>-2.6&&x<1.2&&z>3&&z<6?'store':'open'));
+const DOOR={past:[[1.6,-4],[1.6,-2.4]],shop:[[3.8,.1],[3,2]],store:[[.7,5],[1.9,5]]};
+function route(ag,dest){const cur=zoneOf(ag.pos.x,ag.pos.z),tz=zoneOf(dest[0],dest[1]);let p=[];
+  if(cur!=='open'&&cur!==tz)p=p.concat(DOOR[cur]);if(tz!=='open'&&tz!==cur)p=p.concat([...DOOR[tz]].reverse());return p.concat([dest])}
+const HERO={girl:{skin:'#f4c7a1',shirt:'#ffffff',pants:'#16264a',hair:'#3b2a20',apron:'#ff7f32',tail:true},boy:{skin:'#e8b48a',shirt:'#ffffff',pants:'#16264a',hair:'#2b2b2b',apron:'#ff7f32'}};
+let hero=null;
+function buildHero(){if(hero)hero.dispose();hero=new Agent(makePerson(HERO[S.hero||'girl']),2.4,2.6,6.5);hero.face=.8}
+const standPlot=i=>{const [x,z]=plotXZ(i);return[x,z+1.45]};
+const standCow=i=>{const c=cow3[i];return c?[c.pos.x+.15,Math.min(c.pos.z+1.2,PAST.z1-.25)]:[1.5,-4]};
+const standPen=i=>{const p=pens3[i];return[p.x+.4,p.z+3.9]};
+const FRY_AT=[-.7,3.95];
+const staffA={},resv={};for(const k in STAFF)staffA[k]=[];
+const SLOOK={farmer:{skin:'#e8b48a',shirt:'#4fb37e',pants:'#3b4b6b',hat:true},milker:{skin:'#f4c7a1',shirt:'#5fb2e7',pants:'#3b4b6b',hair:'#7a4a2a',tail:true},cashier:{skin:'#f4c7a1',shirt:'#ffffff',pants:'#16264a',hair:'#2b2b2b',apron:'#16264a'},
+  butcher:{skin:'#e8b48a',shirt:'#ffffff',pants:'#5fb2e7',cap:'#ffffff',apron:'#5fb2e7'},fryer:{skin:'#f4c7a1',shirt:'#c62a22',pants:'#16264a',cap:'#ffffff',apron:'#ffffff'},ffcashier:{skin:'#f4c7a1',shirt:'#c62a22',pants:'#16264a',cap:'#c62a22',apron:'#ffffff'},
+  worker:{skin:'#d9a27a',shirt:'#3d9a5f',pants:'#3b4b6b',hat:true,basket:true}};
+const VISW=10;
+function syncStaff(){for(const k in staffA){
+  const want=k==='worker'?Math.min(S.staff[k],VISW):S.staff[k];
+  if((k==='butcher'&&!hut3)||((k==='fryer'||k==='ffcashier')&&!storeG)){while(staffA[k].length){staffA[k].pop().dispose()}continue}
+  while(staffA[k].length>want){const a=staffA[k].pop();a.dispose();for(const i in resv)if(resv[i]===a)resv[i]=null}
+  while(staffA[k].length<want){const n=staffA[k].length;let a;
+    if(k==='farmer')a=new Agent(makePerson(SLOOK.farmer),-6+n*.9,7,3.2);
+    else if(k==='milker')a=new Agent(makePerson({...SLOOK.milker,shirt:n?'#f2b632':'#5fb2e7'}),2.8,-4,3);
+    else if(k==='cashier'){const [x,z]=CTR[n].stand;a=new Agent(makePerson({...SLOOK.cashier,tail:n===0,hair:n?'#2b2b2b':'#3b2a20'}),x,z,3);a.face=0}
+    else if(k==='butcher'){a=new Agent(makePerson(SLOOK.butcher),hut3.x-.4+n*.8,hut3.z+1.05,3);a.face=Math.PI}
+    else if(k==='fryer'){a=new Agent(makePerson(SLOOK.fryer),FRY_AT[0]-.6+n*1.2,FRY_AT[1],3);a.face=Math.PI}
+    else if(k==='ffcashier'){const [x,z]=CTR[2].stand;a=new Agent(makePerson(SLOOK.ffcashier),x,z,3);a.face=0}
+    else{const L=lot3[n%Math.max(1,S.ex.lots)];a=new Agent(makePerson(SLOOK.worker),L.x,L.z,1.4)}
+    a.n=n;a.cd=1+Math.random()*2;staffA[k].push(a)}}}
+const SHIRTS=['#ff7f32','#4fb37e','#5fb2e7','#c62a22','#f2b632','#8e6fd1','#16264a','#f9a8a0'];
+const HAIR=['#3b2a20','#16264a','#7a4a2a','#2b2b2b'];
+const custA=new Map(),leaving=[];
+function custAgent(c){return new Agent(makePerson({skin:['#f4c7a1','#e8b48a','#d9a27a'][c.id%3],shirt:SHIRTS[c.s],pants:['#3b4b6b','#16264a','#a7784f'][c.h%3],hair:HAIR[c.h],hat:c.hat,tail:c.id%2===0}),15.5,9.4,2.8)}
+function custLeave(c,happy){const a=custA.get(c.id);if(!a)return;custA.delete(c.id);
+  if(happy){const cup=grp(0,-.55,.12,a.P.arms[1]);if((c.o||'ts')==='ts'){cyl(.1,.08,.3,'#e9c9a0',0,0,0,cup,8);cyl(.11,.11,.04,'#ff7f32',0,.16,0,cup,8)}else box(.28,.22,.2,c.o==='bm'?'#e8b45f':'#c62a22',0,0,0,cup)}
+  else flyAt(a.pos.clone().setY(2.4),'Bỏ về','bad');
+  a.speed=3.2;a.go([[a.pos.x+.9,a.pos.z],[a.pos.x+.9,9.6],[happy?-17:17,9.6]],()=>{a.dispose();leaving.splice(leaving.indexOf(a),1)});leaving.push(a)}
+
+/* =================== LOGIC =================== */
+function earn(n){S.coins+=n;S.ds.earned+=n}
+let xpPend=0,xpT=0;
+function gainXp(n){const a=lvl();S.xp+=n;S.ds.xp=(S.ds.xp||0)+n;xpPend+=n;if(lvl()>a)toast('Lên cấp '+lvl()+'!'+(lvl()===PATH_LV?' Đã mở khóa 3 hướng kinh doanh.':' Nhiệm vụ ngày mai khó hơn, thưởng lớn hơn.'))}
+function xpFlush(dt){xpT-=dt;if(xpT>0||!xpPend)return;xpT=.7;const r=$('hLvBtn').getBoundingClientRect(),f=document.createElement('div');f.className='xpf';f.textContent='+'+xpPend+' điểm';f.style.left=(r.left+r.width/2-30)+'px';f.style.top=(r.bottom+2)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),900);xpPend=0}
+function got(k,n,pos,txt){S.inv[k]+=n;S.ds[k]+=n;if(pos)flyAt(pos,txt||'+'+n+' '+ITEMS[k].n.toLowerCase());mark()}
+function harvest(i,auto){const p=S.plots[i],c=CROPS[p.c],[x,z]=plotXZ(i),pos=new THREE.Vector3(x,2.2,z);
+  if(p.t===null){p.t=0;if(!auto)flyAt(pos,'Đã gieo');mark();return}
+  if(p.t<c.grow){if(!auto)toast('Chưa tới lúc thu — còn '+Math.ceil(c.grow-p.t)+' giây');return}
+  p.t=auto?0:null;gainXp(1);got(c.give,1,pos)}
+function milk(i,auto){const w=S.cows[i];if(w.t<COW_T){if(!auto)toast('Bò chưa có sữa — còn '+Math.ceil(COW_T-w.t)+' giây');return}
+  w.t=0;gainXp(1);got('milk',1,cow3[i].pos.clone().setY(2.4))}
+function collectEggs(auto){if(S.ff.eggT<eggT()){if(!auto)toast(S.ff.hens?'Gà chưa đẻ — còn '+Math.ceil(eggT()-S.ff.eggT)+' giây':'Chưa có gà mái');return}
+  S.ff.eggT=0;gainXp(1);got('egg',1,new THREE.Vector3(pens3[0].x,2.4,pens3[0].z))}
+function butcher(auto){if(!S.inv.live){if(!auto)toast('Chưa có gà thịt sống — mua gà con và chờ gà lớn');return false}
+  S.inv.live--;gainXp(1);got('chick',1,new THREE.Vector3(hut3.x,2.4,hut3.z));S.ff.waste=Math.min(120,S.ff.waste+1.5);return true}
+function fry(auto){if(!S.inv.chick){if(!auto)toast('Hết thịt gà — cần sơ chế gà ở trang trại');return false}
+  S.inv.chick--;gainXp(1);got('fc',1,new THREE.Vector3(FRY_AT[0],2.4,FRY_AT[1]));return true}
+function clean(){S.ff.waste=Math.max(0,S.ff.waste-40);gainXp(2);flyAt(new THREE.Vector3(trash3.x,2,trash3.z),'Đã dọn rác');mark()}
+function serve(ci,auto){const q=S.q[ci];if(!q.length)return false;const c=q[0],o=c.o||'ts',it=MENU[o];
+  if(!canMake(o)){if(!auto)toast('Thiếu nguyên liệu cho '+it.n.toLowerCase()+': cần '+Object.entries(it.need).map(([k,v])=>v+' '+ITEMS[k].n.toLowerCase()).join(' + '));return false}
+  for(const [k,v] of Object.entries(it.need))S.inv[k]-=v;q.shift();
+  const tip=c.p/c.max>.6?Math.round(4+S.rep/20):0,tot=it.price+tip;
+  earn(tot);S.ds.rev+=tot;S.ds.served++;S.cups++;S.rep=Math.min(100,S.rep+.5);gainXp(3);
+  flyAt(new THREE.Vector3(CTR[ci].x,2.2,CTR[ci].z),'+'+tot+' xu'+(tip?' (tip)':''));custLeave(c,true);mark();return true}
+function sell(k,q){const n=Math.min(S.inv[k],q||S.inv[k]);if(!n)return;S.inv[k]-=n;const v=n*ITEMS[k].price;earn(v);S.ds.rev+=v;toast('Bán '+n+' '+ITEMS[k].n.toLowerCase()+' được '+fmt(v)+' xu');mark()}
+function buy(cost){if(S.coins<0){toast('Tiệm đang nợ '+fmt(-S.coins)+' xu — chưa thể chi tiêu');return false}if(S.coins<cost){toast('Chưa đủ xu — còn thiếu '+fmt(cost-S.coins)+' xu');return false}S.coins-=cost;mark();return true}
+const plotCost=()=>Math.round(30*Math.pow(1.4,Math.max(0,S.plots.length-3)));
+const cowCost=()=>Math.round(80*Math.pow(1.6,S.cows.length-1));
+const freeCell=()=>{const used=new Set(S.plots.map(p=>p.cell));for(let c=0;c<NCELL;c++)if(cellOpen(c)&&!used.has(c))return c;return -1};
+function buyLand(k){const L=LANDS[k];if(has(k))return;if(!L.need())return toast(L.why);if(!buy(L.cost))return;S.land[k]=true;
+  if(k==='C'){genOffers();S.ex=freshEx();}if(k==='B')S.ff=freshFf();
+  if(k!=='garden'){buildPathK(k);genMissions();toast('Đã mua đất · bắt đầu Hướng '+PATHS[k].no+': '+PATHS[k].n);focus('l'+k)}else{toast('Đã mở rộng vườn thêm 8 ô')}
+  gainXp(50);closeSheet();mark()}
+const ACT={
+  plot:c=>{if(S.plots.length>=maxPlots())return toast(has('garden')?'Vườn đã đủ ô':'Vườn đã đủ ô — mua đất mở rộng vườn');const cell=freeCell();if(cell<0)return toast('Hết ô trống');if(buy(plotCost())){S.plots.push({c,t:null,cell});closeSheet();focus('farm');toast('Đã mở thêm '+CROPS[c].n.toLowerCase()+' — chạm vào để gieo')}},
+  cow:()=>{if(S.cows.length>=MAXC)return toast('Chuồng đã đủ 4 con');if(buy(cowCost())){S.cows.push({t:0});closeSheet();focus('barn');toast('Bò mới về chuồng!')}},
+  shop:()=>{if(S.shop)return;if(buy(SHOP_COST)){S.shop=true;S.counters=1;genMissions();closeSheet();focus('shop');toast('Tiệm trà sữa khai trương! Khách đang tới.')}},
+  c2:()=>{if(S.counters>=2)return;if(!S.staff.cashier)return toast('Cần thuê nhân viên quầy 1 trước');if(buy(C2_COST)){S.counters=2;closeSheet();focus('shop');toast('Mở quầy số 2! Đạt cấp '+PATH_LV+' để mở 3 hướng kinh doanh.')}},
+  hire:k=>{const s=STAFF[k];if(S.staff[k]>=s.max())return;if(buy(s.cost)){S.staff[k]++;toast('Đã thuê '+s.n.toLowerCase()+' · lương '+s.wage+' xu/ngày + BHXH')}},
+  claim:i=>{const m=S.missions[i];if(!m||m.ok||S.ds[m.k]<m.v)return;m.ok=true;earn(m.r);gainXp(10);toast('Nhận '+m.r+' xu thưởng');mark()}};
+function openBranch(i){if(S.branches.includes(i))return;if(buy(CITIES[i].cost)){S.branches.push(i);dispatch('A');toast('Khai trương chi nhánh '+CITIES[i].n+'!');gainXp(40)}}
+/* hướng 1 */
+function acceptOffer(i){if(S.contract)return toast('Hãy giao xong hợp đồng hiện tại');const o=S.offers[i];if(!o)return;
+  if(engLv()<o.en)return toast('Đối tác '+o.c+' cần tiếng Anh trình độ '+o.en);if(S.rep<o.rep)return toast(o.c+' cần uy tín từ '+o.rep);
+  S.contract={...o,due:S.day+o.days};S.offers.splice(i,1);toast('Đã ký hợp đồng với '+o.c);mark()}
+function shipOut(c,q,r,tr){S.inv.dry-=q;S.ex.shipCost+=Math.round(q*3+r*.01+60);S.ex.ships.push({c,q,r,arrive:S.day+tr});S.ex.shipped++;dispatch('C',true);
+  S.rep=Math.min(100,S.rep+3);gainXp(q*4);toast('Xe Ahamove đang chở hàng ra cảng đi '+c+' · tiền về sau '+tr+' ngày');mark()}
+function deliver(){const c=S.contract;if(!c)return;if(S.inv.dry<c.q)return toast('Còn thiếu '+(c.q-S.inv.dry)+' trà khô');S.contract=null;shipOut(c.c,c.q,c.r,c.tr||2)}
+const bigReady=f=>{const m=[];if(f.big.machine&&!S.ex.machine)m.push('dây chuyền chuẩn quốc tế');f.big.certs.forEach(k=>{if(!S.ex.certs[k])m.push(CERTS[k].n)});return m};
+function acceptBig(id){const f=FRIENDS.find(x=>x.id===id),st=S.ex.fr[id];if(!st||st.f<100)return;const miss=bigReady(f);if(miss.length)return toast('Cần có: '+miss.join(', '));
+  const tr=COUNTRIES.find(c=>c.n===f.c).tr;S.ex.bigs.push({id,c:f.c,q:f.big.q,r:Math.round(f.big.q*ITEMS.dry.price*f.big.mult),due:S.day+6,tr});st.f=40;toast('Đã nhận đơn lớn của '+f.n+': '+f.big.q+' trà khô');mark()}
+function deliverBig(i){const b=S.ex.bigs[i];if(!b)return;if(S.inv.dry<b.q)return toast('Còn thiếu '+(b.q-S.inv.dry)+' trà khô');S.ex.bigs.splice(i,1);shipOut(b.c,b.q,b.r,b.tr)}
+function newQuiz(){const pick=[];while(pick.length<3){const i=Math.floor(Math.random()*QB.length);if(!pick.includes(i))pick.push(i)}
+  S.ex.quiz={day:S.day,qs:pick,opts:pick.map(i=>{const o=[QB[i][1]];while(o.length<3){const w=QB[Math.floor(Math.random()*QB.length)][1];if(!o.includes(w))o.push(w)}return o.sort(()=>Math.random()-.5)}),i:0,ok:0}}
+function answer(k){const q=S.ex.quiz;if(!q||q.i>=3)return;const right=QB[q.qs[q.i]][1],ok=q.opts[q.i][k]===right,lv0=engLv();
+  if(ok){S.ex.eng++;q.ok++;gainXp(3);toast('Đúng rồi! '+right)}else toast('Chưa đúng — đáp án: '+right);q.i++;if(engLv()>lv0)toast('Lên trình độ tiếng Anh '+engLv()+'! Có thể kết bạn mới.');mark()}
+let chatId=null,chatReply=null;
+function talk(id,k){const st=S.ex.fr[id]||(S.ex.fr[id]={f:0,day:-1,i:0});if(st.day===S.day)return;const line=TALK[id][st.i%TALK[id].length],[txt,sc]=line[2][k];
+  st.f=Math.max(0,Math.min(100,st.f+sc));st.day=S.day;st.i++;chatReply={id,me:txt,sc};gainXp(sc>0?5:1);mark()}
+function buyLot(){if(!has('C'))return toast('Cần có Hướng 1 trước');if(S.ex.lots>=4)return;if(buy(LOT_COST)){S.ex.lots++;toast('Đã mua lô đất số '+S.ex.lots+' ở Pleiku, Gia Lai');focus('pleiku');gainXp(30)}}
+function buyMachine(){if(S.ex.machine)return;if(buy(MACHINE_COST)){S.ex.machine=true;toast('Dây chuyền chuẩn quốc tế đã chạy, có 3 công nhân vận hành');gainXp(50)}}
+function buyCert(k){const c=CERTS[k];if(S.ex.certs[k])return;if(!c.need())return toast(c.why);if(buy(c.cost)){S.ex.certs[k]=true;toast('Đạt chứng nhận '+c.n);gainXp(30)}}
+/* hướng 3 */
+function buyHen(){if(S.ff.hens>=16)return toast('Chuồng gà đẻ đã đủ 16 con');if(buy(HEN_COST)){S.ff.hens++;toast('Thêm 1 gà mái · '+S.ff.hens+' con')}}
+function buyChicks(){if(S.ff.chicks.length+S.inv.live>=30)return toast('Chuồng gà thịt đã đầy');if(buy(CHICK5)){for(let i=0;i<5;i++)S.ff.chicks.push(0);toast('Đã thả 5 gà con · lớn sau '+GROW_T+' giây')}}
+function openStore(){if(S.ff.store)return;if(buy(STORE_COST)){S.ff.store=true;closeSheet();focus('store');toast('Khai trương cửa hàng gà rán!');gainXp(40)}}
+
+/* ---- bán tài sản, chuyển đổi kinh doanh ---- */
+const bp=k=>Math.ceil(ITEMS[k].price*(1+MKT_UP));
+function buyItem(k,n){const c=bp(k)*n;if(!buy(c))return;S.inv[k]+=n;toast('Đã mua '+n+' '+ITEMS[k].n.toLowerCase()+' ở chợ · −'+fmt(c)+' xu');mark()}
+function buyCombo(o){const need=Object.entries(MENU[o].need),c=need.reduce((a,[k,v])=>a+bp(k)*v,0);if(!buy(c))return;need.forEach(([k,v])=>S.inv[k]+=v);toast('Đã mua đủ nguyên liệu cho 1 '+MENU[o].n.toLowerCase()+' · −'+c+' xu');mark()}
+const SRC={tea:[['i-plot'],'Luống trà, công nhân Pleiku'],cane:[['i-plot'],'Ruộng mía'],milk:[['i-cow'],'Bò sữa'],egg:[['i-chick'],'Gà mái ở chuồng gà đẻ'],
+  tomato:[['i-plot'],'Luống cà chua'],potato:[['i-plot'],'Ruộng khoai tây'],live:[['i-chick'],'Gà con nuôi lớn ở chuồng gà thịt'],
+  chick:[['i-chick','i-meat'],'Sơ chế gà thịt sống'],fc:[['i-meat','i-fried'],'Chiên thịt gà ở cửa hàng'],dry:[['i-leaf','i-dry'],'Sấy 3 lá trà ở xưởng']};
+const srcHint=k=>{const s=SRC[k];if(!s)return'';return `<span class="src">${s[0].map(x=>ic(x)).join('<i>→</i>')}${s[0].length<2?'<i>→</i>'+ic(ITEMS[k].ic):''}${s[1]}</span>`};
+const rs=v=>Math.round(v*RESALE);
+function pathValue(k){let v=rs(LANDS[k].cost);
+  if(k==='C')v+=rs(S.ex.lots*LOT_COST)+(S.ex.machine?rs(MACHINE_COST):0)+S.inv.dry*ITEMS.dry.price;
+  if(k==='A')v+=S.branches.reduce((a,i)=>a+rs(CITIES[i].cost),0);
+  if(k==='B')v+=(S.ff.store?rs(STORE_COST):0)+(S.ff.pluck?rs(PLUCK_COST):0)+(S.ff.fryM?rs(FRYM_COST):0)+rs(S.ff.hens*HEN_COST)+['egg','tomato','potato','live','chick','fc'].reduce((a,x)=>a+S.inv[x]*ITEMS[x].price,0);
+  return v}
+function sellPath(k){if(!has(k))return;const v=pathValue(k);S.coins+=v;
+  if(k==='C'){S.inv.dry=0;S.staff.worker=0;S.ex=freshEx();S.offers=[];S.contract=null}
+  if(k==='A')S.branches=[];
+  if(k==='B'){['egg','tomato','potato','live','chick','fc'].forEach(x=>S.inv[x]=0);S.staff.butcher=S.staff.fryer=S.staff.ffcashier=0;S.staff.milker=Math.min(S.staff.milker,1);S.ff=freshFf();S.q[2]=[];
+    const keep=S.plots.map((p,i)=>CROPS[p.c].p==='B'?-1:i).filter(i=>i>=0);if(keep.length!==S.plots.length){S.plots=keep.map(i=>S.plots[i]);rebuildPlots()}}
+  delete S.land[k];unbuildPathK(k);genMissions();closeSheet();toast('Đã bán tài sản Hướng '+PATHS[k].no+', thu về '+fmt(v)+' xu');mark()}
+function sellBranch(i){const j=S.branches.indexOf(i);if(j<0)return;S.branches.splice(j,1);const v=rs(CITIES[i].cost);S.coins+=v;toast('Đã sang nhượng chi nhánh '+CITIES[i].n+' · +'+fmt(v)+' xu');mark()}
+function sellLot(){if(!S.ex.lots)return;S.ex.lots--;S.staff.worker=Math.min(S.staff.worker,S.ex.lots*6);const v=rs(LOT_COST);S.coins+=v;toast('Đã bán 1 lô đất Pleiku · +'+fmt(v)+' xu');mark()}
+function sellPlot(i){if(S.plots.length<=3)return toast('Giữ lại tối thiểu 3 luống');S.plots.splice(i,1);rebuildPlots();const v=15;S.coins+=v;toast('Đã bán luống · +'+v+' xu');mark()}
+function sellCow(){if(S.cows.length<=1)return toast('Giữ lại tối thiểu 1 con bò');S.cows.pop();const c=cow3.pop();world.remove(c.root);dropHits([c.hit]);S.coins+=rs(80);toast('Đã bán 1 con bò · +'+rs(80)+' xu');mark()}
+
+/* chi phí, thuế, chốt sổ cuối ngày */
+function dayCosts(rev){const w=wagesNow(),cows=S.cows.length,it=[];
+  if(S.shop)it.push({n:'Thuế 10% doanh thu',v:Math.round(rev*TAX)},{n:'Lương nhân viên',v:w},{n:'BHXH, BHYT, BHTN (21,5% lương)',v:Math.round(w*BHXH)},{n:'Thuê mặt bằng tiệm trà sữa',v:RENT},{n:'Điện nước '+S.counters+' quầy',v:POWER*(1+S.counters)});
+  it.push({n:'Cỏ cho '+cows+' bò',v:FEED*cows});
+  const nb=S.branches.length;if(has('A')&&nb)it.push({n:'Mặt bằng '+nb+' chi nhánh',v:BR.rent*nb},{n:'Lương chi nhánh',v:BR.staff*nb},{n:'BHXH chi nhánh',v:Math.round(BR.staff*nb*BHXH)},{n:'Xe Ahamove chở nguyên liệu',v:BR.ship*nb});
+  if(has('B')){const b=birds();it.push({n:'Thức ăn cho '+b+' con gà',v:Math.max(5,b)});if(S.ff.svc)it.push({n:'Dịch vụ thu gom, xử lý chất thải',v:30+b});
+    if(S.ff.store)it.push({n:'Mặt bằng cửa hàng gà rán',v:60},{n:'Điện, gas bếp chiên',v:20+(S.ff.fryM?15:0)})}
+  if(has('C')){it.push({n:'Điện xưởng sấy'+(S.ex.machine?' + dây chuyền':''),v:S.ex.machine?45:15});if(S.ex.lots)it.push({n:'Thuế đất nông nghiệp '+S.ex.lots+' lô',v:10*S.ex.lots});
+    const cc=Object.keys(S.ex.certs).reduce((a,k)=>a+CERTS[k].day,0);if(cc)it.push({n:'Tuân thủ: kiểm nghiệm, duy trì chứng nhận',v:cc});
+    if(S.ex.shipCost)it.push({n:'Cước tàu biển, bảo hiểm, hải quan, C/O',v:S.ex.shipCost});if(S.ex.wholesale)it.push({n:'Xe Ahamove giao sỉ',v:30})}
+  return it.filter(x=>x.v>0)}
+const billSum=b=>b.items.reduce((a,x)=>a+x.v,0);
+const owed=()=>S.bills.reduce((a,b)=>a+billSum(b),0);
+function closeDay(live){
+  const D=S.day,ev=[],inc=[];
+  if(has('A')&&S.branches.length){let tot=0;for(const i of S.branches){const c=CITIES[i];const ok=['tea','milk','cane'].every(k=>S.inv[k]>=BR.need);
+      if(ok){['tea','milk','cane'].forEach(k=>S.inv[k]-=BR.need);tot+=c.rev}else{tot+=Math.round(c.rev*.3);ev.push({n:c.n+' thiếu nguyên liệu, chỉ đạt 30%',t:'−'+fmt(Math.round(c.rev*.7))+' xu'})}}
+    earn(tot);S.ds.rev+=tot;inc.push({n:'Doanh thu '+S.branches.length+' chi nhánh',v:tot});if(live)dispatch('A')}
+  if(has('C')){if(S.contract&&D>=S.contract.due){const f=Math.round(S.contract.r*.2);S.coins-=f;S.rep=Math.max(0,S.rep-5);ev.push({n:'Trễ hợp đồng '+S.contract.c+' · bồi thường',v:f});S.contract=null}
+    S.ex.bigs=S.ex.bigs.filter(b=>{if(D>=b.due){const f=Math.round(b.r*.15);S.coins-=f;S.rep=Math.max(0,S.rep-8);ev.push({n:'Trễ đơn lớn '+b.c+' · bồi thường',v:f});return false}return true});
+    S.ex.ships=S.ex.ships.filter(s=>{if(D+1>=s.arrive){earn(s.r);S.ds.rev+=s.r;inc.push({n:'Tàu cập cảng '+s.c+' · nhận tiền',v:s.r});return false}return true});
+    if(S.ex.wholesale&&S.inv.dry>0){const n=Math.min(S.inv.dry,30);S.inv.dry-=n;const v=n*15;earn(v);S.ds.rev+=v;inc.push({n:'Bán sỉ '+n+' trà khô toàn quốc',v});if(live)dispatch('W')}
+    genOffers()}
+  if(has('B')&&S.ff.waste>=100){S.coins-=150;S.rep=Math.max(0,S.rep-8);ev.push({n:'Phạt vi phạm vệ sinh môi trường (rác thải trại gà)',v:150})}
+  const rev=S.ds.rev,items=dayCosts(rev);S.ex.shipCost=0;
+  if(items.length)S.bills.push({day:D,items});
+  const late=S.bills.filter(b=>b.day<D);
+  if(late.length){const base=late.reduce((a,b)=>a+billSum(b),0),fine=Math.round(base*FINE);S.coins-=base+fine;S.bills=S.bills.filter(b=>b.day>=D);S.rep=Math.max(0,S.rep-10);S.streak=0;
+    ev.push({n:'Cưỡng chế thu hóa đơn quá hạn',v:base},{n:'Phạt chậm nộp 30%',v:fine},{n:'Uy tín tiệm',t:'−10'})}
+  if(S.coins<0){const ks=Object.keys(STAFF).filter(k=>S.staff[k]>0);if(ks.length){const k=ks[Math.floor(Math.random()*ks.length)];S.staff[k]--;ev.push({n:STAFF[k].n+' nghỉ việc vì tiệm nợ',t:'−1 người'})}}
+  const r={D,rev,served:S.ds.served,lost:S.ds.lost,items,ev,inc};
+  S.day++;S.t=0;S.ds=zeroDs();genMissions();mark();return r}
+function endDay(){showDay(closeDay(true))}
+function payBills(){const t=owed();if(!t)return;if(S.coins<t)return toast('Chưa đủ xu — cần '+fmt(t)+' xu, bán thêm hàng rồi quay lại');
+  S.coins-=t;S.bills=[];S.streak++;gainXp(15);S.rep=Math.min(100,S.rep+2);let m='Đã nộp đủ. Chuỗi đúng hạn: '+S.streak+' ngày';
+  if(S.streak%3===0){earn(50);m+=' · thưởng 50 xu'}closeSheet();toast(m);mark()}
+function fsState(){if(S.coins<0||S.bills.length)return{ok:false,why:'Nộp hết hóa đơn trước khi đổi quà'};
+  const w=S.lastFs+FS_GAP-S.day;if(w>0)return{ok:false,why:'Đổi lại sau '+w+' ngày'};
+  if(S.coins<FS_COST)return{ok:false,why:'Còn thiếu '+fmt(FS_COST-S.coins)+' xu'};return{ok:true}}
+function redeem(){const t=fsState();if(!t.ok)return toast(t.why);S.coins-=FS_COST;
+  const ab='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<6;i++)c+=ab[Math.floor(Math.random()*ab.length)];
+  S.vouchers.unshift({code:'JENNY-'+c,day:S.day});S.lastFs=S.day;gainXp(30);toast('Đổi thành công! Mã freeship đã vào ví của bạn');mark()}
+
+/* =================== CHẠM TRONG THẾ GIỚI 3D =================== */
+let editMode=false,selPlot=null,dragPlot=null;
+function heroDo(dest,face,fn){hero.wait=0;hero.after=null;
+  if(hero.pos.distanceTo(new THREE.Vector3(dest[0],0,dest[1]))<.3){hero.face=face;hero.P.work=.45;fn();return}
+  hero.go(route(hero,dest),()=>{hero.face=face;hero.P.work=.45;hero.wait=.35;hero.after=fn})}
+function onTap(a){
+  if(a.t==='plot')heroDo(standPlot(a.i),Math.PI,()=>harvest(a.i,false));
+  else if(a.t==='cow'){cow3[a.i].hold=5;heroDo(standCow(a.i),Math.PI,()=>milk(a.i,false))}
+  else if(a.t==='pen'){if(a.i===0)heroDo(standPen(0),Math.PI,()=>collectEggs(false));else openSheet('expB')}
+  else if(a.t==='hut')heroDo([hut3.x,hut3.z+1.3],Math.PI,()=>butcher(false));
+  else if(a.t==='trash')heroDo([trash3.x,trash3.z+1],Math.PI,()=>clean());
+  else if(a.t==='fry'){if(S.staff.fryer)return toast('Nhân viên đang đứng chiên');heroDo([FRY_AT[0],FRY_AT[1]+.1],Math.PI,()=>fry(false))}
+  else if(a.t==='shopsite'){if(!S.shop)openSheet('build')}
+  else if(a.t==='land'){landSheet(a.k)}
+  else if(a.t==='path')openSheet('exp'+a.k);
+  else if(a.t==='lotP')openSheet('pleiku');
+  else if(a.t==='market')openSheet('market');
+  else if(a.t==='counter'){const ci=a.i;
+    if(ci<2?S.staff.cashier>ci:S.staff.ffcashier>0)return toast('Nhân viên đang đứng quầy — tự bán');
+    if(!S.q[ci].length)return toast('Chưa có khách ở quầy này');
+    heroDo(CTR[ci].stand,CTR[ci].face,()=>serve(ci,false))}}
+function movePlot(i,cell){if(!cellOpen(cell))return toast('Ô này cần mua đất mở rộng vườn');const j=S.plots.findIndex(p=>p.cell===cell);const from=S.plots[i].cell;if(j>=0&&j!==i){S.plots[j].cell=from;placePlot(j)}S.plots[i].cell=cell;placePlot(i);mark()}
+function setEdit(on){editMode=on;selPlot=null;ghosts.forEach(g=>{g.visible=on&&cellOpen(g.userData.cell);g.material=ghostMat});plot3.forEach((_,i)=>placePlot(i));if(on)focus('farm');mark()}
+
+/* =================== NHÃN NỔI =================== */
+const LB=new Map();let touched=new Set();const lbRoot=$('labels');let W=1,H=1;
+const _v=new THREE.Vector3();
+function L(key,pos,html){let el=LB.get(key);if(!el){el=document.createElement('div');el.className='lb';lbRoot.appendChild(el);LB.set(key,el)}
+  if(el._h!==html){el.innerHTML=html;el._h=html}
+  _v.copy(pos).project(camera);el.style.transform=`translate(${(_v.x+1)/2*W}px,${(1-_v.y)/2*H}px) translate(-50%,-100%)`;touched.add(key);return el}
+function flyAt(pos,txt,cls=''){_v.copy(pos).project(camera);if(_v.x<-1.2||_v.x>1.2||_v.y<-1.2||_v.y>1.2)return;const f=document.createElement('div');f.className='fly '+cls;f.textContent=txt;f.style.left=(_v.x+1)/2*W+'px';f.style.top=(1-_v.y)/2*H+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),1100)}
+let tt;function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);clearTimeout(tt);tt=setTimeout(()=>d.remove(),2600)}
+const bar=(p,warn)=>`<div class="mb"><b style="width:${Math.round(Math.min(1,p)*100)}%;${warn&&p<.3?'background:#d6392c':''}"></b></div>`;
+function growBar(key,pos,p){const el=L(key,pos,bar(0));el.firstChild.firstChild.style.width=Math.min(1,p)*100+'%'}
+
+/* =================== CAMERA =================== */
+let zoom=1;
+function resize(){W=stage.clientWidth;H=stage.clientHeight;renderer.setSize(W,H,false);const asp=W/H;
+  let hh=Math.max(8.5,(asp<1?8:13)/asp);hh=Math.min(hh,15);const hw=hh*asp;Object.assign(camera,{left:-hw,right:hw,top:hh,bottom:-hh});camera.zoom=zoom;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);
+const FOC={farm:[-10,0,0],barn:[1.5,0,-5.8],shop:[6,0,.6],lC:[-8,0,-7.6],lA:[13.5,0,4],lB:[14,0,-4.6],lgarden:[-15.4,0,0],store:[-.5,0,5],market:[-8.5,0,6.2],pleiku:[-26,0,-4],port:[14,0,13],l3:[14,0,-11],all:[-2,0,-1]};
+function focus(k){if(!FOC[k])return;camGoal.set(...FOC[k]);if(k==='all')zoom=W/H<1?.5:.75;else zoom=Math.max(zoom,k==='pleiku'?.8:1);camera.zoom=zoom;camera.updateProjectionMatrix()}
+const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),ndc=new THREE.Vector2();
+function ndcOf(e){const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);return ndc}
+function ground(e){ray.setFromCamera(ndcOf(e),camera);const p=new THREE.Vector3();ray.ray.intersectPlane(plane,p);return p}
+function placeCam(){camera.position.copy(camT).add(ISO);camera.lookAt(camT);camera.updateMatrixWorld()}
+const valid=a=>a.t==='shopsite'?!S.shop:a.t==='counter'?(a.i<2?S.shop&&a.i<S.counters:has('B')&&S.ff.store):a.t==='land'?!has(a.k):true;
+const nearestCell=p=>{let b=0,bd=1e9;for(let c=0;c<NCELL;c++){if(!cellOpen(c))continue;const [x,z]=cellXZ(c),d=(x-p.x)**2+(z-p.z)**2;if(d<bd){bd=d;b=c}}return b};
+const ptrs=new Map();let drag=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){placeCam();
+    if(editMode){ray.setFromCamera(ndcOf(e),camera);const h=ray.intersectObjects(hits,false).map(x=>x.object.userData.act).find(a=>a.t==='plot');
+      if(h){dragPlot={i:h.i,sx:e.clientX,sy:e.clientY,moved:false,cell:S.plots[h.i].cell};drag=null;return}}
+    drag={sx:e.clientX,sy:e.clientY,t0:camT.clone(),g0:ground(e),moved:false}}
+  else if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:zoom};drag=null;dragPlot=null}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)){if(e.pointerType==='mouse'){ray.setFromCamera(ndcOf(e),camera);cv.style.cursor=ray.intersectObjects(hits,false).some(x=>valid(x.object.userData.act))?'pointer':'grab'}return}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];zoom=Math.min(2.4,Math.max(.4,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));camera.zoom=zoom;camera.updateProjectionMatrix();return}
+  if(dragPlot){if(Math.hypot(e.clientX-dragPlot.sx,e.clientY-dragPlot.sy)>8)dragPlot.moved=true;if(!dragPlot.moved)return;
+    const g=ground(e),c=nearestCell(g);dragPlot.cell=c;ghosts.forEach(m=>m.material=m.userData.cell===c?ghostHot:ghostMat);
+    plot3[dragPlot.i].g.position.set(g.x,.45,g.z);cv.style.cursor='grabbing';return}
+  if(drag){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>8)drag.moved=true;if(!drag.moved)return;
+    camT.copy(drag.t0);placeCam();const g=ground(e);camT.copy(drag.t0).add(drag.g0.clone().sub(g));camT.x=Math.max(-31,Math.min(20,camT.x));camT.z=Math.max(-13,Math.min(14,camT.z));camGoal.copy(camT);cv.style.cursor='grabbing'}});
+const up=e=>{const single=ptrs.size===1;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
+  if(dragPlot&&single){const d=dragPlot;dragPlot=null;ghosts.forEach(m=>m.material=ghostMat);
+    if(d.moved){movePlot(d.i,d.cell);placePlot(d.i);selPlot=null}else{selPlot=selPlot===d.i?null:d.i;plot3.forEach((_,i)=>placePlot(i,i===selPlot?.45:0))}mark();return}
+  if(drag&&!drag.moved&&single){ray.setFromCamera(ndcOf(e),camera);
+    if(editMode){if(selPlot!==null){const h=ray.intersectObjects(ghosts.filter(g=>g.visible),false)[0];if(h){movePlot(selPlot,h.object.userData.cell);selPlot=null;plot3.forEach((_,i)=>placePlot(i))}}}
+    else{const a=ray.intersectObjects(hits,false).map(x=>x.object.userData.act).find(valid);if(a)onTap(a)}}
+  if(!ptrs.size){drag=null;cv.style.cursor='grab'}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch=null;if(dragPlot){placePlot(dragPlot.i);dragPlot=null}});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(2.4,Math.max(.4,zoom*(e.deltaY>0?.9:1.1)));camera.zoom=zoom;camera.updateProjectionMatrix()},{passive:false});
+
+/* =================== HÀNH TRÌNH (các hướng & tiến độ) =================== */
+function stepsL1(){return [[S.shop,'Xây tiệm trà sữa'],[S.cups>=10,'Bán 10 ly đầu tiên'],[S.staff.cashier>0,'Thuê nhân viên quầy'],[S.staff.farmer>0,'Thuê nông dân'],[S.counters>=2,'Mở quầy số 2']]}
+function stepsOf(k){const met=Object.values(S.ex.fr).filter(x=>x.f>0).length,certN=Object.keys(S.ex.certs).length,f=S.ff;
+  if(k==='C')return [[has('C'),'Mua đất, xây xưởng sấy trà','exp'],[engLv()>=1,'Học tiếng Anh thương mại','eng'],[met>0,'Kết bạn với đối tác nước ngoài','chat'],[S.ex.bigs.length>0||S.ex.shipped>1,'Nhận đơn hàng cỡ lớn','orders'],[S.ex.lots>0,'Mua đất nông nghiệp ở Pleiku, Gia Lai','pleiku'],[S.staff.worker>=6,'Thuê công nhân trồng trà diện rộng','pleiku'],[S.ex.wholesale,'Cung cấp sỉ trà toàn quốc','plant'],[S.ex.machine,'Đầu tư dây chuyền chuẩn quốc tế','plant'],[certN>=2,'Đạt chứng nhận, đóng chi phí tuân thủ','plant'],[S.ex.shipped>0,'Xuất tàu biển container','orders']];
+  if(k==='A')return [[has('A'),'Mua đất, xây kho Ahamove'],[S.branches.length>=1,'Mở chi nhánh đầu tiên'],[S.branches.length>=3,'Có 3 chi nhánh'],[S.branches.includes(6)||S.branches.includes(7),'Vào Hà Nội hoặc TP.HCM'],[S.branches.length>=8,'Phủ đủ 8 tỉnh thành']];
+  return [[has('B'),'Mua đất, lập trang trại gà'],[f.hens>=4&&(S.inv.live+f.chicks.length)>0,'Nuôi gà mái và gà thịt'],[S.staff.butcher>0,'Thuê người làm thịt gà'],[f.svc,'Thuê dịch vụ xử lý rác'],[f.store,'Thuê mặt bằng mở cửa hàng gà rán'],[S.staff.fryer>0,'Thuê người đứng chiên'],[S.staff.ffcashier>0,'Thuê nhân viên bán hàng'],[f.pluck&&f.fryM,'Quy mô lớn: mua máy móc']]}
+const prog=k=>{const s=stepsOf(k);return [s.filter(x=>x[0]).length,s.length]};
+
+/* =================== GIAO DIỆN =================== */
+const GOALS=[
+  {t:'Bán nông sản, gom '+SHOP_COST+' xu để xây tiệm trà sữa',p:()=>S.coins/SHOP_COST,done:()=>S.shop},
+  {t:'Tự đứng quầy, bán 10 ly trà sữa đầu tiên',p:()=>S.cups/10,done:()=>S.cups>=10},
+  {t:'Thuê nhân viên quầy để tiệm bán tự động',p:()=>S.coins/STAFF.cashier.cost,done:()=>S.staff.cashier>0},
+  {t:'Thuê nông dân gặt trà, chặt mía giúp bạn',p:()=>S.coins/STAFF.farmer.cost,done:()=>S.staff.farmer>0},
+  {t:'Mở quầy số 2 để mở khóa đất kinh doanh — '+fmt(C2_COST)+' xu',p:()=>S.coins/C2_COST,done:()=>S.counters>=2},
+  {t:'Mua đất cho hướng kinh doanh đầu tiên — '+fmt(1500)+' xu',p:()=>S.coins/1500,done:()=>has('A')||has('B')||has('C')},
+  {t:'Tích '+fmt(FS_COST)+' xu, đổi mã freeship đặt đồ ăn thật',p:()=>S.coins/FS_COST,done:()=>S.vouchers.length>0},
+  {t:'Đạt '+fmt(GOAL_PTS)+' điểm để mở lớp 3',p:()=>S.xp/GOAL_PTS,done:()=>false}];
+function hud(){
+  $('hCoins').textContent=fmt(S.coins);$('hLv').textContent=lvl();{const L=lvl(),a=xpFor(L),b=xpFor(L+1);$('hPts').textContent=fmt(S.xp)+' điểm';$('hLvBar').style.width=Math.min(100,(S.xp-a)/(b-a)*100)+'%'}$('hRep').textContent=Math.round(S.rep);$('hDay').textContent='Ngày '+S.day;
+  $('hMe').textContent=(S.name||'?').trim().charAt(0).toUpperCase()||'?';
+  const m=6*60+Math.floor(S.t/DAY_LEN*16*60);$('hTime').textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  const g=GOALS.find(g=>!g.done())||GOALS[GOALS.length-1],pc=Math.min(100,Math.max(0,g.p()*100));
+  const pp=ORDER.map(k=>{const [a,b]=prog(k);return `<span class="${has(k)?'':'off'}">H${PATHS[k].no} ${PATHS[k].short} ${a}/${b}</span>`}).join('');
+  const gh='';if(0)`<small>Mục tiêu tiếp theo · ${fmt(S.xp)} điểm · chạm để xem hành trình</small><h3>${g.t}</h3><div class="bar"><b style="width:${pc.toFixed(1)}%"></b></div><div class="pp">${pp}</div>`;$('goal').style.display='none';
+  const late=S.t/DAY_LEN>.6,cd=S.contract&&S.contract.due<=S.day,dirtyFarm=has('B')&&S.ff.waste>=70;
+  const bn=(cls,icn,txt,a)=>`<div class="banner ${cls}">${ic(icn,'width:26px;height:26px;flex:none')}<span>${txt}</span>${a}</div>`;
+  const bh=S.coins<0?bn('bad','i-tax',`Tiệm đang nợ ${fmt(-S.coins)} xu · không xây, thuê hay đổi quà được`,'<button data-sheet="assets">Bán tài sản</button>')
+   :S.bills.length?bn(late?'bad':'warn','i-tax',`Hóa đơn ${fmt(owed())} xu · hạn hết hôm nay${late?' — sắp bị cưỡng chế +30%':''}`,'<button data-a="openBills">Nộp</button>')
+   :dirtyFarm?bn(S.ff.waste>=100?'bad':'warn','i-trash',`Rác trại gà ${Math.round(S.ff.waste)}% · đủ 100% cuối ngày sẽ bị phạt 150 xu`,'<button data-a="goTrash">Dọn</button>')
+   :cd?bn('warn','i-globe',`Hợp đồng ${S.contract.c} hết hạn hôm nay · cần ${S.contract.q} trà khô`,'<button data-sheet="orders">Xem</button>'):'';
+  if($('banners')._h!==bh){$('banners').innerHTML=bh;$('banners')._h=bh}
+  const ex=[];if(has('C'))ex.push('<button data-cam="lC">Xưởng trà</button><button data-cam="pleiku">Pleiku</button><button data-cam="port">Cảng</button>');if(has('A'))ex.push('<button data-cam="lA">Kho Ahamove</button>');if(has('B'))ex.push('<button data-cam="lB">Trại gà</button>'+(S.ff.store?'<button data-cam="store">Gà rán</button>':''));
+  const ch=editMode?`<button class="on" data-a="editOff">Xong sắp xếp</button>`:`<button data-sheet="journey" class="${pathOK()&&!ORDER.some(has)?'hot':''}">Hành trình</button><button data-a="goMarket">Chợ</button><button data-cam="farm">Vườn</button><button data-cam="barn">Chuồng bò</button><button data-cam="shop">Tiệm</button>${ex.join('')}<button data-a="editOn">Sắp xếp vườn</button><button data-cam="all">Toàn cảnh</button>`;
+  if($('chips')._h!==ch){$('chips').innerHTML=ch;$('chips')._h=ch}
+  const hn=editMode?`<div class="hint">${selPlot!==null?'Chạm vào ô trống (hoặc ô khác để đổi chỗ) để đặt luống này.':'Kéo một luống sang ô khác, hoặc chạm để chọn rồi chạm ô cần đặt. Hai luống sẽ đổi chỗ cho nhau.'}${has('garden')?'':' Muốn thêm ô: mua đất mở rộng vườn.'}</div>`:'';
+  if($('hint')._h!==hn){$('hint').innerHTML=hn;$('hint')._h=hn}
+  const ih=Object.keys(ITEMS).filter(itemOn).map(k=>`<div title="${ITEMS[k].n}">${ic(ITEMS[k].ic)}${S.inv[k]}</div>`).join('');if($('inv')._h!==ih){$('inv').innerHTML=ih;$('inv')._h=ih}
+  const todo=S.missions.filter(m=>!m.ok&&S.ds[m.k]>=m.v).length+(S.bills.length?1:0);
+  const D=[['store','Kho','i-box'],['build','Xây & đất','i-hammer'],['staff','Nhân viên','i-team'],['quest','Nhiệm vụ','i-tax'],['letter','Lá thư','i-letter']];
+  const dh=D.map(([k,n,i])=>`<button class="dk" data-sheet="${k}">${ic(i)}${n}${k==='quest'&&todo?`<span class="dot">${todo}</span>`:''}${k==='letter'&&(!S.letterRead||fsState().ok)?'<span class="dot">1</span>':''}</button>`).join('');if($('dock')._h!==dh){$('dock').innerHTML=dh;$('dock')._h=dh}
+}
+const card=(icn,title,desc,chip,b,cls='')=>`<div class="card ${cls}"><div class="ic">${ic(icn)}</div><div class="tx"><b>${title}</b><span>${desc}</span>${chip?`<br><span class="chip">${chip}</span>`:''}</div>${b||''}</div>`;
+const btn=(a,lb,on,extra='',cls='')=>`<button class="btn ${cls}" data-a="${a}" ${extra} ${on?'':'disabled'}><span>${lb}</span></button>`;
+const step=(ok,n,title,sub,sheet,dim)=>`<div class="step ${ok?'ok':''} ${dim?'dim':''}"><i>${ok?ic('i-check'):n}</i><div><b>${title}</b>${sub?`<small>${sub}</small>`:''}</div>${sheet&&!dim?`<button data-sheet="${sheet}">Mở</button>`:''}</div>`;
+const back=(to,lb)=>`<button class="back" data-sheet="${to}">‹ ${lb}</button>`;
+const L3=[['Thương hiệu riêng','Đặt tên, logo, bao bì cho sản phẩm của bạn'],['Nhượng quyền','Người chơi khác mở tiệm mang thương hiệu của bạn'],['Sàn giao dịch','Mua bán nguyên liệu với người chơi khác'],['Chủ phố','Bảng xếp hạng theo tỉnh, quà thật lớn hơn']];
+const layer3=()=>`<h3 class="sec">Lớp 3 <small>${fmt(S.xp)}/${fmt(GOAL_PTS)} điểm · chưa mở</small></h3><div class="bar" style="margin-bottom:8px"><b style="width:${Math.min(100,S.xp/GOAL_PTS*100)}%"></b></div><div class="dim">${L3.map(x=>card('i-star',x[0],x[1],'Sắp mở')).join('')}</div>`;
+function pathCard(k){const p=PATHS[k],[a,b]=prog(k),on=has(k),L=LANDS[k];
+  return `<div class="gift ${on||pathOK()?'':'dim'}"><div class="tk" style="background:${p.col}">${ic(p.ic)}<div><b style="color:#fff">${p.n}</b><span style="color:#fff">Hướng ${p.no} · ${a}/${b} bước</span></div></div><div class="bd"><div class="bar" style="margin-bottom:10px"><b style="width:${a/b*100}%"></b></div>
+  ${on?`<button class="btn big navy" data-sheet="exp${k}"><span>Mở Hướng ${p.no}</span></button>`:`<p style="color:var(--muted);font-weight:600;margin-bottom:10px">${p.d}</p>${btn('land',pathOK()?'Mua đất · '+fmt(L.cost)+' xu':L.why+' · hiện cấp '+lvl(),pathOK()&&S.coins>=L.cost,`data-k="${k}"`,'big')}`}</div></div>`}
+let sheetKind=null;
+const VIEWS={
+ market:()=>{const ks=Object.keys(ITEMS).filter(itemOn),combo=(o)=>Object.entries(MENU[o].need).reduce((a,[k,v])=>a+bp(k)*v,0);
+  return `<h2>Chợ phố</h2><p>Có đủ nguyên liệu, giá cao hơn ${Math.round(MKT_UP*100)}% so với giá nhà sản xuất. Dùng khi tự sản xuất không kịp, khách đang chờ.</p>
+  <h3 class="sec">Mua theo món <small>đủ nguyên liệu cho 1 phần</small></h3>${menuOn('shop').concat(menuOn('store')).map(o=>card(MENU[o].ic,MENU[o].n,'Bán được '+MENU[o].price+' xu · nguyên liệu mua chợ '+combo(o)+' xu',combo(o)+' xu',btn('buyCombo','Mua',S.coins>=combo(o),`data-k="${o}"`))).join('')}
+  <h3 class="sec">Mua lẻ</h3>${ks.map(k=>card(ITEMS[k].ic,ITEMS[k].n+' · kho '+S.inv[k],'Giá nhà sản xuất '+ITEMS[k].price+' xu → giá chợ '+bp(k)+' xu',bp(k)+' xu/món',`<div style="display:flex;flex-direction:column;gap:6px">${btn('buyItem','Mua 1',S.coins>=bp(k),`data-k="${k}" data-i="1"`)}${btn('buyItem','Mua 5',S.coins>=bp(k)*5,`data-k="${k}" data-i="5"`,'navy')}</div>`)).join('')}
+  <p class="note">Mua ở chợ không tính vào nhiệm vụ thu hoạch.</p>`},
+ level:()=>{const L=lvl(),a=xpFor(L),b=xpFor(L+1);return `<h2>Cấp & điểm</h2><p>Gần như mọi việc trong game đều được cộng điểm. Đủ điểm là tự lên cấp. Mỗi cấp mở nhiệm vụ khó hơn, thưởng lớn hơn.</p>
+  <div class="lvbig"><div class="n">${L}</div><div style="flex:1"><b>${fmt(S.xp)} điểm</b><span>Còn ${fmt(b-S.xp)} điểm để lên cấp ${L+1} · hôm nay +${fmt(S.ds.xp||0)}</span><div class="bar" style="margin-top:8px"><b style="width:${Math.min(100,(S.xp-a)/(b-a)*100)}%"></b></div></div></div>
+  ${pathOK()?card('i-star','Đã mở 3 hướng kinh doanh','Đạt cấp '+PATH_LV+' · mua đất để bắt đầu','',`<button class="btn navy" data-sheet="journey"><span>Xem</span></button>`):card('i-star','Mở 3 hướng kinh doanh ở cấp '+PATH_LV,fmt(S.xp)+'/'+fmt(xpFor(PATH_LV))+' điểm · còn '+fmt(xpFor(PATH_LV)-S.xp)+' điểm','')}
+  <h3 class="sec">Cách kiếm điểm</h3><table class="xptab">
+  <tr><td>Bán 1 món cho khách (kể cả nhân viên bán)</td><td>+3</td></tr><tr><td>Thu hoạch, vắt sữa, nhặt trứng, sơ chế, chiên gà (kể cả nhân viên làm)</td><td>+1</td></tr>
+  <tr><td>Sấy 1 trà khô · dọn rác trại gà</td><td>+2</td></tr><tr><td>Trả lời đúng 1 câu tiếng Anh</td><td>+3</td></tr><tr><td>Nhắn tin tốt với bạn nước ngoài</td><td>+5</td></tr>
+  <tr><td>Nhận thưởng 1 nhiệm vụ ngày</td><td>+10</td></tr><tr><td>Nộp đủ thuế & hóa đơn</td><td>+15</td></tr><tr><td>Mua đất, lắp dây chuyền chuẩn quốc tế</td><td>+50</td></tr>
+  <tr><td>Mở chi nhánh, cửa hàng gà rán</td><td>+40</td></tr><tr><td>Lô đất Pleiku, chứng nhận, đổi quà</td><td>+30</td></tr><tr><td>Xuất tàu hàng (mỗi trà khô)</td><td>+4</td></tr></table>
+  <h3 class="sec">Mốc cấp</h3><table class="xptab">${[2,3,4,5,6,7,8,9,10,12,15].map(l=>`<tr style="${l<=L?'opacity:.55':''}"><td>Cấp ${l}${l===PATH_LV?' · mở 3 hướng kinh doanh':''}</td><td style="color:var(--ink)">${fmt(xpFor(l))}</td></tr>`).join('')}</table>`},
+ letter:()=>{S.letterRead=true;const nm=esc(S.name||'con');return `<div class="letter"><h3>Thư ba mẹ gửi ${nm}</h3>
+  <p>${nm} của ba mẹ,</p>
+  <p>Con giờ đã lớn, tới lúc tự đứng trên đôi chân của mình rồi. Ba mẹ không có nhiều để cho con: <b>50 xu</b> bỏ túi, <b>một mảnh đất nhỏ</b> sau nhà, với một cô bò chỉ thích nhai cỏ. Phần còn lại là ở con.</p>
+  <p>Không ai vẽ sẵn đường cho con đâu. Con cứ gieo luống trà đầu tiên, vắt bình sữa đầu tiên, rồi một ngày treo lên tấm biển <b>${esc(('Trà sữa '+brand()).toUpperCase())}</b>. Ba mẹ tin con làm được.</p>
+  <p>Ba mẹ dặn con mấy điều, nhớ nha:</p>
+  <ol><li><b>Con nghỉ, chi phí không nghỉ.</b> Mặt bằng vẫn tính tiền, lương và BHXH của nhân viên vẫn phải trả, thuế không bao giờ ngủ quên. Đừng để nợ quá hạn, phạt nặng lắm con.</li>
+  <li><b>Khách không chờ ai mãi.</b> Con chậm một nhịp là họ sang quán bên cạnh.</li>
+  <li><b>Nhanh thì đắt, rẻ thì phải kiên nhẫn.</b> Ra chợ mua là có ngay, tự trồng thì rẻ mà phải chờ.</li>
+  <li><b>Mỗi ngã rẽ là một cuộc đời khác.</b> Xuất khẩu trà ra biển lớn, mở chuỗi trà sữa khắp tỉnh thành, hay nổ chảo gà rán. Chọn rồi thì đi tới cùng. Còn nếu thấy chưa đúng, con cũng đừng ngại bán đi làm lại.</li></ol>
+  <p>Làm ăn không có ngày nghỉ, chỉ có những ngày con chọn quay lại. Mỗi sáng mở cửa tiệm, hôm nay con đi xa hơn hôm qua một chút là ba mẹ vui rồi.</p>
+  <p class="sign">Thương con,<br>Ba mẹ</p><p class="ps">T.B. Đất nhỏ thôi, nhưng đừng để nó trống nha con.</p></div>
+  <button class="btn big" data-close><span>Con bắt đầu đây</span></button>
+  <button class="btn big navy" data-a="life" style="margin-top:10px"><span>Cột mốc cuộc đời</span></button>`},
+ journey:()=>`<h2>Hành trình kinh doanh</h2><p>Lớp 1 là tiệm trà sữa. Lớp 2 có 3 hướng, mở khi đạt cấp ${PATH_LV}, mỗi hướng trên một khu đất riêng, làm được cả 3. Lớp 3 mở khi đạt ${fmt(GOAL_PTS)} điểm.</p>
+  <h3 class="sec">Lớp 1 · Tiệm trà sữa <small>${stepsL1().filter(x=>x[0]).length}/5</small></h3><div class="road">${stepsL1().map((s,i)=>step(s[0],i+1,s[1])).join('')}</div>
+  <h3 class="sec">Lớp 2 · Ba hướng mở rộng <small>${pathOK()?'đã mở khóa':'mở khi đạt cấp '+PATH_LV+' · hiện cấp '+lvl()}</small></h3>${ORDER.map(pathCard).join('')}${layer3()}`,
+ store:()=>`<h2>Kho hàng</h2><p>Bán thô thì rẻ. Dùng nguyên liệu làm món sẽ lời hơn. Thiếu nguyên liệu thì mua ở chợ.</p><button class="btn big" data-a="goMarket" style="margin-bottom:12px"><span>Ra chợ mua nguyên liệu</span></button>
+  <div class="stock">${Object.keys(ITEMS).filter(itemOn).map(k=>`<div>${ic(ITEMS[k].ic)}<b>${S.inv[k]}</b><small>${ITEMS[k].n}</small></div>`).join('')}<div>${ic('i-cup')}<b>${S.cups}</b><small>Món đã bán</small></div></div>
+  <h3 class="sec">Bán ra chợ <small>bán một phần, giữ lại phần còn dùng</small></h3>${Object.keys(ITEMS).filter(itemOn).map(k=>{const n=S.inv[k],p=ITEMS[k].price;return card(ITEMS[k].ic,ITEMS[k].n+' · kho '+n,p+' xu mỗi món'+srcHint(k),'',`<div style="display:flex;flex-direction:column;gap:6px">${btn('sell','Bán 1 · '+p,n>=1,`data-k="${k}" data-i="1"`)}${btn('sell','Bán 5 · '+p*5,n>=5,`data-k="${k}" data-i="5"`)}${btn('sell','Bán hết '+n,n>0,`data-k="${k}" data-i="0"`,'navy')}</div>`)}).join('')}
+  <button class="btn navy big" data-sheet="assets" style="margin-top:6px"><span>Bán tài sản, chuyển đổi kinh doanh</span></button>`,
+ build:()=>`<h2>Xây dựng & đất đai</h2><p>Mở rộng vườn, chuồng, tiệm và mua đất trống trên bản đồ.</p>
+  <button class="btn navy big" data-a="editOn" style="margin-bottom:12px"><span>Sắp xếp lại vườn</span></button>
+  ${S.shop?'':card('i-shop','Tiệm trà sữa',`Mỗi ly ${CUP_PRICE} xu. Chi phí: mặt bằng ${RENT} + điện nước ${POWER*2} xu/ngày, thuế 10% doanh thu`,SHOP_COST+' xu',btn('shop','Xây',S.coins>=SHOP_COST))}
+  ${S.plots.length<maxPlots()?Object.keys(CROPS).filter(c=>!CROPS[c].p||has(CROPS[c].p)).map(c=>card(c==='tea'?'i-plot':ITEMS[CROPS[c].give].ic,'Thêm '+CROPS[c].n.toLowerCase(),`${S.plots.filter(p=>p.c===c).length} ô · lớn trong ${CROPS[c].grow} giây`,plotCost()+' xu',btn('plot','Mua',S.coins>=plotCost(),`data-k="${c}"`))).join(''):''}
+  ${S.cows.length<MAXC?card('i-cow','Mua thêm bò sữa',`${S.cows.length}/${MAXC} con · ${COW_T} giây một bình · cỏ ${FEED} xu/ngày`,cowCost()+' xu',btn('cow','Mua',S.coins>=cowCost())):''}
+  ${S.shop&&S.counters<2?card('i-shop','Quầy số 2',`Thêm một hàng khách · điện nước +${POWER} xu/ngày. Thêm khách, lên cấp nhanh hơn.`,fmt(C2_COST)+' xu',btn('c2','Mở',S.coins>=C2_COST&&S.staff.cashier>0,'','navy')):''}
+  <h3 class="sec">Đất trống trên bản đồ</h3>${Object.entries(LANDS).map(([k,L])=>has(k)?card('i-farm',L.n,'Đã sở hữu','',`<button class="btn navy" data-cam="l${k}"><span>Xem</span></button>`):card('i-farm',L.n,L.need()?(k==='garden'?L.d2:PATHS[k].d.slice(0,90)+'…'):L.why,fmt(L.cost)+' xu',btn('land','Mua',L.need()&&S.coins>=L.cost,`data-k="${k}"`),L.need()?'':'dim')).join('')}
+  ${card('i-farm','Đồn điền Pleiku, Gia Lai','4 lô đất trồng trà · thuộc Hướng 1',fmt(LOT_COST)+' xu/lô',`<button class="btn navy" data-cam="pleiku"><span>Xem</span></button>`,has('C')?'':'dim')}
+  ${card('i-star','Lô lớp 3',`Mở khi đạt ${fmt(GOAL_PTS)} điểm`,'Sắp mở','','dim')}`,
+ staff:()=>!S.shop?`<h2>Nhân viên</h2><p>Xây tiệm trước đã. Khi tiệm có doanh thu, bạn thuê được người đứng quầy, người làm vườn và người chăm trại.</p>`:
+  `<h2>Nhân viên</h2><p>Mỗi ngày trả ${fmt(wagesNow())} xu lương + ${fmt(Math.round(wagesNow()*BHXH))} xu BHXH (21,5% lương). Tiệm nợ quá hạn thì nhân viên nghỉ việc.</p>`+Object.keys(STAFF).map(k=>{const s=STAFF[k],on=staffOn(k),mx=on?s.max():0,full=S.staff[k]>=mx;
+  return card(s.ic,`${s.n} · ${S.staff[k]}/${mx}`,on?(mx?s.d:s.d+' · chưa mở'):'Thuộc Hướng '+PATHS[s.p].no+' · '+PATHS[s.p].short,`Lương ${s.wage} + BHXH ${Math.round(s.wage*BHXH)} xu/ngày`,on?btn('hire',full?(mx?'Đủ người':'Chưa mở'):fmt(s.cost)+' xu',!full&&S.coins>=s.cost,`data-k="${k}"`):'',on?'':'dim')}).join(''),
+ quest:()=>`<h2>Nhiệm vụ ngày ${S.day}</h2><p>Đổi mới mỗi ngày. Nộp thuế và hóa đơn là bắt buộc.</p>
+  ${S.bills.length?card('i-tax','Nộp thuế & hóa đơn',`Hạn: hết ngày ${S.day}. Quá hạn bị cưỡng chế +30%`,fmt(owed())+' xu',btn('openBills','Nộp',true,'','navy')):card('i-star','Không nợ hóa đơn',`Chuỗi nộp đúng hạn: ${S.streak} ngày · cứ 3 ngày thưởng 50 xu`)}
+  ${has('C')?card('i-book','Bài tiếng Anh hôm nay',S.ex.quiz&&S.ex.quiz.day===S.day&&S.ex.quiz.i>=3?'Đã học xong · mai học tiếp':'3 câu tiếng Anh thương mại','',`<button class="btn navy" data-sheet="eng"><span>Học</span></button>`):''}
+  ${S.missions.map((m,i)=>{const v=Math.min(S.ds[m.k]||0,m.v),done=v>=m.v;return `<div class="card"><div class="ic">${ic(m.ok?'i-star':'i-tax')}</div><div class="tx"><b>${m.n} ${fmt(m.v)}</b><div class="bar" style="margin:6px 0 2px"><b style="width:${v/m.v*100}%"></b></div><span>${fmt(v)}/${fmt(m.v)}</span> <span class="chip">+${m.r} xu</span></div>${btn('claim',m.ok?'Đã nhận':'Nhận',done&&!m.ok,`data-i="${i}"`,'navy')}</div>`}).join('')}
+  <h3 class="sec">Kế hoạch kinh doanh</h3>${pathOK()?'':`<div class="card"><div class="ic">${ic('i-star')}</div><div class="tx"><b>Mở 3 hướng kinh doanh khi đạt cấp ${PATH_LV}</b><span>Hiện cấp ${lvl()} · ${fmt(S.xp)}/${fmt(xpFor(PATH_LV))} điểm</span><div class="bar" style="margin-top:6px"><b style="width:${Math.min(100,S.xp/xpFor(PATH_LV)*100)}%"></b></div></div></div>`}${ORDER.map(k=>{const [a,b]=prog(k),nx=stepsOf(k).find(x=>!x[0]);return card(PATHS[k].ic,'Hướng '+PATHS[k].no+' · '+PATHS[k].short+' · '+a+'/'+b,has(k)?'Tiếp theo: '+(nx?nx[1]:'đã xong'):(pathOK()?'Mua đất để bắt đầu':'Mở khi đạt cấp '+PATH_LV),'',`<button class="btn navy" data-sheet="${has(k)?'exp'+k:'journey'}"><span>Xem</span></button>`,has(k)?'':'dim')}).join('')}
+  <p class="note">Bản thử: 1 ngày trong game = ${DAY_LEN/60} phút. Bản thật: 1 ngày lịch.</p>`,
+ gift:()=>{const st=fsState(),pc=Math.min(100,Math.max(0,S.coins/FS_COST*100));
+  return `${back('letter','Lá thư')}<h2>Đổi quà thật</h2><p>Xu kiếm từ tiệm đổi được ưu đãi đặt đồ ăn thật. Chỉ đổi khi tiệm không nợ thuế hay hóa đơn.</p>
+  <div class="gift"><div class="tk">${ic('i-gift')}<div><b>Mã freeship đặt đồ ăn</b><span>Miễn phí giao hàng cho 1 đơn</span></div></div>
+  <div class="bd"><div class="row"><span>${fmt(Math.max(0,S.coins))} / ${fmt(FS_COST)} xu</span><span>1 mã mỗi ${FS_GAP} ngày</span></div><div class="bar" style="margin-bottom:14px"><b style="width:${pc}%"></b></div>
+  ${btn('redeem',st.ok?'Đổi '+fmt(FS_COST)+' xu':st.why,st.ok,'','big')}</div></div>
+  ${S.vouchers.length?`<h3 class="sec">Mã của bạn</h3>${S.vouchers.map(v=>`<div class="code"><b>${esc(v.code)}</b><button data-copy="${esc(v.code)}">Chép mã</button></div>`).join('')}<p class="note" style="margin-top:4px">Mã mẫu của bản thử, chưa dùng được. Bản thật sẽ cấp mã từ kho voucher AhaFood/Ahamove.</p>`:''}
+  <h3 class="sec">Sắp có</h3><div class="dim">${card('i-box','Giảm 10.000đ phí giao hàng','Cho đơn giao hàng Ahamove','3.500 xu')}${card('i-cup','Ly trà sữa thật tại quán đối tác','Nhận tại quán gần bạn','6.000 xu')}</div>`},
+ assets:()=>`<h2>Bán tài sản</h2><p>Sang nhượng lại ${Math.round(RESALE*100)}% giá đã đầu tư để lấy vốn chuyển sang hướng khác hoặc trả nợ. Bán cả một hướng sẽ cho nghỉ nhân viên của hướng đó.</p>
+  ${ORDER.filter(has).map(k=>card(PATHS[k].ic,'Toàn bộ Hướng '+PATHS[k].no+' · '+PATHS[k].short,'Đất, nhà xưởng, máy móc, hàng tồn của hướng này','+'+fmt(pathValue(k))+' xu',`<button class="btn navy" data-a="sellPathAsk" data-k="${k}"><span>Bán</span></button>`)).join('')||'<p class="note" style="text-align:left">Chưa có hướng kinh doanh nào để bán.</p>'}
+  ${has('A')&&S.branches.length?`<h3 class="sec">Chi nhánh</h3>${S.branches.map(i=>card('i-shop',CITIES[i].n,'Sang nhượng chi nhánh','+'+fmt(rs(CITIES[i].cost))+' xu',btn('sellBranch','Bán',true,`data-i="${i}"`))).join('')}`:''}
+  ${has('C')&&S.ex.lots?`<h3 class="sec">Đất Pleiku</h3>${card('i-farm','1 lô đất trồng trà','Còn '+S.ex.lots+' lô · công nhân dư sẽ nghỉ','+'+fmt(rs(LOT_COST))+' xu',btn('sellLot','Bán',true))}`:''}
+  <h3 class="sec">Vườn & chuồng</h3>${card('i-plot','Một luống trồng trọt',S.plots.length+' luống · giữ tối thiểu 3','+15 xu',btn('sellPlot','Bán',S.plots.length>3))}${card('i-cow','Một con bò sữa',S.cows.length+' con · giữ tối thiểu 1','+'+rs(80)+' xu',btn('sellCow','Bán',S.cows.length>1))}`,
+ expA:()=>{if(!has('A'))return VIEWS.journey();const nb=S.branches.length,need=nb*BR.need,ok=['tea','milk','cane'].every(k=>S.inv[k]>=need);
+    return `${back('journey','Hành trình')}<h2>Hướng 2 · Chuỗi trà sữa toàn quốc</h2><p>Mỗi tối xe Ahamove tới kho lấy ${BR.need} trà + ${BR.need} sữa + ${BR.need} mía cho mỗi chi nhánh. Thiếu hàng thì chi nhánh đó chỉ đạt 30% doanh thu.</p>
+    <div class="road">${stepsOf('A').map((s,i)=>step(s[0],i+1,s[1])).join('')}</div>
+    <div class="bill"><h4>Tối nay cần gửi</h4><div><span>${nb} chi nhánh × ${BR.need} mỗi loại</span><span>${need} trà · ${need} sữa · ${need} mía</span></div><div class="${ok?'':'neg'}"><span>Trong kho</span><span>${S.inv.tea} · ${S.inv.milk} · ${S.inv.cane}</span></div></div>
+    <h3 class="sec">Bản đồ chi nhánh <small>${nb}/${CITIES.length} tỉnh thành</small></h3>`+
+    CITIES.map((c,i)=>S.branches.includes(i)?card('i-shop',c.n,`Doanh thu ~${c.rev} xu/ngày · chi phí ~${BR.rent+BR.staff+Math.round(BR.staff*BHXH)+BR.ship} xu/ngày`,'Đang hoạt động'):card('i-truck',c.n,`Doanh thu ~${c.rev} xu/ngày khi đủ hàng`,fmt(c.cost)+' xu',btn('branch','Mở',S.coins>=c.cost,`data-i="${i}"`))).join('')},
+ expB:()=>{if(!has('B'))return VIEWS.journey();const f=S.ff;
+    return `${back('journey','Hành trình')}<h2>Hướng 3 · Chuỗi gà rán</h2><p>Gà con lớn thành gà thịt sống → dây chuyền sơ chế → xe Ahamove chở tới cửa hàng → nhân viên chiên và bán. Gà càng nhiều rác càng nhiều.</p>
+    <div class="road">${stepsOf('B').map((s,i)=>step(s[0],i+1,s[1])).join('')}</div>
+    <h3 class="sec">Trang trại gà</h3>${card('i-chick','Gà mái đẻ trứng · '+f.hens+'/16',f.hens?'Mỗi '+eggT().toFixed(1)+' giây 1 trứng':'Chưa có gà mái',HEN_COST+' xu/con',btn('hen','Mua',S.coins>=HEN_COST&&f.hens<16))}
+    ${card('i-chick','Gà con nuôi thịt · '+f.chicks.length+' con','Lớn sau '+GROW_T+' giây thành gà thịt sống ('+S.inv.live+' con đang chờ)',CHICK5+' xu / 5 con',btn('chicks','Mua',S.coins>=CHICK5))}
+    ${card('i-trash','Xử lý rác thải · '+Math.round(f.waste)+'%',f.svc?'Đang thuê dịch vụ thu gom: rác giảm dần':'Chạm thùng rác ở trại để tự dọn. Đủ 100% cuối ngày bị phạt 150 xu',f.svc?(30+birds())+' xu/ngày':'',btn('svc',f.svc?'Ngừng dịch vụ':'Thuê dịch vụ',true,'','navy'))}
+    <h3 class="sec">Cửa hàng gà rán</h3>${f.store?'':card('i-fried','Thuê mặt bằng mở cửa hàng','Cửa hàng riêng cạnh đường, có quầy và bếp chiên. Mặt bằng 60 + gas 20 xu/ngày',fmt(STORE_COST)+' xu',btn('store','Mở',S.coins>=STORE_COST))}
+    ${menuOn('store').map(k=>card(MENU[k].ic,MENU[k].n+' · '+MENU[k].price+' xu','Cần '+Object.entries(MENU[k].need).map(([a,v])=>v+' '+ITEMS[a].n.toLowerCase()).join(' + '),canMake(k)?'Đủ hàng':'Thiếu hàng')).join('')}
+    <h3 class="sec">Máy móc khi quy mô lớn</h3>${card('i-gear','Dây chuyền sơ chế tự động','Có băng chuyền và công nhân vận hành · nhanh gấp 2,5',fmt(PLUCK_COST)+' xu',btn('pluck',f.pluck?'Đã có':'Mua',!f.pluck&&S.coins>=PLUCK_COST))}
+    ${card('i-gear','Nồi chiên công nghiệp','Nhân viên chiên nhanh gấp 2,5 · gas +15 xu/ngày',fmt(FRYM_COST)+' xu',btn('frym',f.fryM?'Đã có':'Mua',!f.fryM&&f.store&&S.coins>=FRYM_COST))}`},
+ expC:()=>{if(!has('C'))return VIEWS.journey();
+  return `${back('journey','Hành trình')}<h2>Hướng 1 · Xuất khẩu trà</h2><p>Đi từ xưởng sấy nhỏ đến đồn điền ở Pleiku và những chuyến tàu container ra thế giới.</p>
+   <div class="road">${stepsOf('C').map((s,i)=>step(s[0],i+1,s[1],i===1?'Trình độ '+engLv()+'/5':i===4?S.ex.lots+'/4 lô':i===5?S.staff.worker+' công nhân · ~'+S.staff.worker*30+' lá/ngày':'',s[2])).join('')}</div>`},
+ eng:()=>{if(!S.ex.quiz||S.ex.quiz.day!==S.day)newQuiz();const q=S.ex.quiz;
+  const head=`${back('expC','Xuất khẩu')}<h2>Lớp tiếng Anh thương mại</h2><p>Trình độ ${engLv()}/5 · ${S.ex.eng} câu đúng. Mỗi ngày 3 câu. Trình độ cao mở thêm bạn bè, nước khó tính và hợp đồng lớn.</p><div class="bar" style="margin-bottom:12px"><b style="width:${Math.min(100,(S.ex.eng%4)/4*100)}%"></b></div>`;
+  if(q.i>=3)return head+card('i-star','Xong bài hôm nay','Đúng '+q.ok+'/3 câu. Quay lại vào ngày mai.','');
+  const Q=QB[q.qs[q.i]];return head+`<small style="font:700 13px Gilroy;color:var(--muted)">Câu ${q.i+1}/3 · Tiếng Anh nói thế nào?</small><div class="qz">${Q[0]}</div>${q.opts[q.i].map((o,k)=>`<button class="opt" data-a="ans" data-i="${k}">${o}</button>`).join('')}`},
+ chat:()=>`${back('expC','Xuất khẩu')}<h2>Bạn bè nước ngoài</h2><p>Mỗi ngày nhắn với mỗi người một lần. Trả lời chuyên nghiệp để tăng thân thiết. Thân thiết 100% sẽ có đơn hàng lớn.</p>`+
+  FRIENDS.map(f=>{const st=S.ex.fr[f.id]||{f:0,day:-1},open=engLv()>=f.lv;return `<div class="card ${open?'':'dim'}"><div class="who"><span style="background:${f.col}">${f.n[0]}</span></div><div class="tx"><b>${f.n} · ${f.city}, ${f.c}</b><span>${open?'Thân thiết '+st.f+'%':'Cần tiếng Anh trình độ '+f.lv}</span><div class="bar" style="margin-top:6px"><b style="width:${st.f}%"></b></div></div>${open?`<button class="btn navy" data-a="talkTo" data-k="${f.id}" ${st.day===S.day?'disabled':''}><span>${st.day===S.day?'Mai nhắn':'Nhắn'}</span></button>`:''}</div>`}).join(''),
+ talk:()=>{const f=FRIENDS.find(x=>x.id===chatId),st=S.ex.fr[f.id]||{f:0,day:-1,i:0},line=TALK[f.id][(st.i||0)%TALK[f.id].length];
+  const who=`<div class="who"><span style="background:${f.col}">${f.n[0]}</span><div><b>${f.n}</b><br><small style="color:var(--muted);font-weight:600">${f.city}, ${f.c} · thân thiết ${st.f}%</small></div></div>`;
+  if(chatReply&&chatReply.id===f.id){const prev=TALK[f.id][((st.i||1)-1)%TALK[f.id].length];const rep=chatReply.sc>=20?['Great! Let’s keep in touch.','Tuyệt! Giữ liên lạc nhé.']:chatReply.sc>0?['Okay, thanks.','Được, cảm ơn.']:['Hmm… I see.','Ừm… tôi hiểu rồi.'];
+    return `${back('chat','Bạn bè')}${who}<div class="msg"><b>${prev[0]}</b><small>${prev[1]}</small></div><div class="msg me"><b>${chatReply.me}</b></div><div class="msg"><b>${rep[0]}</b><small>${rep[1]}</small></div>${card('i-chat',chatReply.sc>=20?'Câu trả lời chuyên nghiệp':'Có thể trả lời tốt hơn',(chatReply.sc>=0?'+':'')+chatReply.sc+'% thân thiết','')}`}
+  if(st.day===S.day)return `${back('chat','Bạn bè')}${who}${card('i-chat','Hôm nay đã nhắn rồi','Quay lại vào ngày mai','')}`;
+  return `${back('chat','Bạn bè')}${who}<div class="msg"><b>${line[0]}</b><small>${line[1]}</small></div><small style="font:700 13px Gilroy;color:var(--muted)">Chọn câu trả lời của bạn</small><div style="margin-top:8px">${line[2].map((o,k)=>`<button class="opt" data-a="reply" data-i="${k}">${o[0]}</button>`).join('')}</div>`},
+ pleiku:()=>`${back('expC','Xuất khẩu')}<h2>Đồn điền trà Pleiku</h2><p>Đất đỏ bazan Gia Lai. Mỗi lô tối đa 6 công nhân. <b>Mỗi công nhân hái ~30 lá trà/ngày</b> — càng nhiều người, lá về kho càng nhanh (xem số +1, +2 nổi trên đầu công nhân).</p>
+  ${has('C')?'':card('i-farm','Cần Hướng 1','Mua đất xưởng trà trước','','','dim')}
+  <div class="bill"><div><span>Công nhân</span><span>${S.staff.worker}/${S.ex.lots*6}</span></div><div><span>Sản lượng lá trà</span><span>~${S.staff.worker*30} lá/ngày</span></div><div><span>Xưởng sấy xử lý được</span><span>~${(S.ex.machine?48:12)*FAC_IN} lá/ngày</span></div></div>
+  ${[0,1,2,3].map(k=>k<S.ex.lots?card('i-farm','Lô '+(k+1)+' · đã trồng trà',Math.min(6,Math.max(0,S.staff.worker-k*6))+'/6 công nhân','Thuế đất 10 xu/ngày'):k===S.ex.lots?card('i-farm','Lô '+(k+1)+' · đất trống','Mua đất nông nghiệp, trồng trà diện rộng',fmt(LOT_COST)+' xu',btn('lotBuy','Mua',has('C')&&S.coins>=LOT_COST)):card('i-farm','Lô '+(k+1),'Mua lô trước đó trước','','','dim')).join('')}
+  ${S.ex.lots?card('i-team','Thuê công nhân · '+S.staff.worker+'/'+S.ex.lots*6,'Lương 18 + BHXH '+Math.round(18*BHXH)+' xu/ngày mỗi người','150 xu/người',btn('hire','Thuê',S.staff.worker<S.ex.lots*6&&S.coins>=150,'data-k="worker"')):''}
+  <button class="btn navy big" data-a="goPleiku" style="margin-top:6px"><span>Xem đồn điền</span></button>`,
+ plant:()=>`${back('expC','Xuất khẩu')}<h2>Nhà máy & tuân thủ</h2><p>Xưởng lấy ${FAC_IN} lá trà làm 1 trà khô. Dây chuyền chuẩn quốc tế có băng chuyền và 3 công nhân vận hành, sấy nhanh gấp 4, là điều kiện của đối tác Nhật, Mỹ, Đức.</p>
+  ${card('i-dry','Xưởng sấy · '+(S.ex.on?'đang chạy':'tạm dừng'),`Trà khô: ${S.inv.dry} · lá trà: ${S.inv.tea} · ${S.ex.machine?'2,5':'10'} giây một mẻ`,'',btn('fac',S.ex.on?'Tạm dừng':'Chạy',true,'','navy'))}
+  ${card('i-gear','Dây chuyền chuẩn quốc tế',S.ex.machine?'Đã lắp đặt · điện +30 xu/ngày':'Sấy nhanh gấp 4, đạt chuẩn để xin ISO, FDA',fmt(MACHINE_COST)+' xu',btn('machine',S.ex.machine?'Đã có':'Đầu tư',!S.ex.machine&&S.coins>=MACHINE_COST))}
+  ${card('i-truck','Bán sỉ trà toàn quốc',S.ex.wholesale?'Mỗi tối xe Ahamove lấy tối đa 30 trà khô giá 15 xu':'Đầu ra ổn định, giá thấp hơn xuất khẩu · cần có đất ở Pleiku','30 xu/ngày phí xe',btn('whole',S.ex.wholesale?'Tắt':'Bật',S.ex.lots>0,'','navy'))}
+  <h3 class="sec">Chứng nhận & chi phí tuân thủ</h3>${Object.entries(CERTS).map(([k,c])=>card('i-cert',c.n,S.ex.certs[k]?'Đã đạt · duy trì '+c.day+' xu/ngày':(c.need()?'Kiểm nghiệm và duy trì '+c.day+' xu/ngày':c.why),S.ex.certs[k]?'':fmt(c.cost)+' xu',S.ex.certs[k]?'':btn('cert','Đăng ký',c.need()&&S.coins>=c.cost,`data-k="${k}"`),S.ex.certs[k]||c.need()?'':'dim')).join('')}`,
+ orders:()=>{const c=S.contract;
+  return `${back('expC','Xuất khẩu')}<h2>Đơn hàng & tàu biển</h2><p>Xe Ahamove lấy hàng ở xưởng, chở ra cảng lên tàu. Cước tàu, bảo hiểm, hải quan tính vào hóa đơn ngày. Tiền về khi tàu cập cảng nước bạn.</p>
+  ${S.ex.ships.length?`<h3 class="sec">Tàu đang chạy</h3>${S.ex.ships.map(s=>card('i-ship','Đi '+s.c+' · '+s.q+' trà khô','Tiền về cuối ngày '+(s.arrive-1),'+'+fmt(s.r)+' xu')).join('')}`:''}
+  <h3 class="sec">Đơn lớn từ bạn bè</h3>${S.ex.bigs.map((b,i)=>card('i-globe','Đơn lớn '+b.c+' · '+b.q+' trà khô','Hạn hết ngày '+b.due+' · trễ bồi thường 15% · đã có '+Math.min(S.inv.dry,b.q)+'/'+b.q,'+'+fmt(b.r)+' xu',btn('bigGo','Xuất tàu',S.inv.dry>=b.q,`data-i="${i}"`))).join('')}
+  ${FRIENDS.filter(f=>(S.ex.fr[f.id]||{}).f>=100).map(f=>{const miss=bigReady(f);return card('i-chat',f.n+' giới thiệu đơn '+f.big.q+' trà khô',miss.length?'Cần: '+miss.join(', '):'Đủ điều kiện nhận đơn','~'+fmt(f.big.q*ITEMS.dry.price*f.big.mult)+' xu',btn('bigTake','Nhận',!miss.length,`data-k="${f.id}"`))}).join('')||(S.ex.bigs.length?'':'<p class="note" style="text-align:left;margin:0 0 8px">Chưa có. Nhắn tin với bạn bè nước ngoài đến khi thân thiết 100%.</p>')}
+  <h3 class="sec">Hợp đồng nhỏ</h3>${c?`<div class="bill"><div><span>${c.c} · ${c.q} trà khô</span><span>+${fmt(c.r)} xu</span></div><div class="${c.due<=S.day?'neg':''}"><span>Hạn giao</span><span>hết ngày ${c.due}</span></div><div><span>Đã có</span><span>${Math.min(S.inv.dry,c.q)}/${c.q}</span></div></div>${btn('deliver','Gọi xe Ahamove ra cảng',S.inv.dry>=c.q,'','big')}`:''}
+  ${S.offers.map((o,i)=>card('i-globe',`${o.c} · ${o.q} trà khô`,`Hạn ${o.days} ngày · tàu ${o.tr||2} ngày${o.en?' · tiếng Anh '+o.en:''}${o.rep?' · uy tín '+o.rep:''}`,'+'+fmt(o.r)+' xu',btn('offer','Ký',!c&&S.rep>=o.rep&&engLv()>=(o.en||0),`data-i="${i}"`),!c&&S.rep>=o.rep&&engLv()>=(o.en||0)?'':'dim')).join('')}`}
+};
+VIEWS.exp=()=>VIEWS.journey();
+function landSheet(k){const L=LANDS[k];openSheet('land',`<h2>${L.n}</h2><p>${k==='garden'?L.d2+'. Kéo luống sang ô mới bằng nút Sắp xếp vườn.':PATHS[k].d}</p>${card('i-farm','Giá đất',L.need()?'Mua xong là bắt đầu hướng này ngay. Làm được cả 3 hướng, mỗi hướng một khu đất.':L.why,fmt(L.cost)+' xu')}${btn('land',L.need()?'Mua đất · '+fmt(L.cost)+' xu':L.why,L.need()&&S.coins>=L.cost,`data-k="${k}"`,'big')}<button class="alt" data-close>Để sau</button>`)}
+function sellAsk(k){openSheet('ask',`<h2>Bán toàn bộ Hướng ${PATHS[k].no}?</h2><p>Bạn thu về ${fmt(pathValue(k))} xu (${Math.round(RESALE*100)}% giá trị đầu tư và hàng tồn). Nhân viên của hướng này sẽ nghỉ, tiến độ hướng này về 0. Có thể mua đất làm lại sau.</p>${btn('sellPath','Bán và chuyển đổi',true,`data-k="${k}"`,'big navy')}<button class="alt" data-close>Giữ lại</button>`)}
+function sheetHTML(h){return `<div class="grab"></div>${h}`}
+function openSheet(k,html){closeSheet();sheetKind=k;const s=document.createElement('div');s.className='scrim';s.id='scrim';
+  s.innerHTML=`<div class="sheet" role="dialog">${sheetHTML(html||VIEWS[k]())}</div>`;
+  s.addEventListener('click',e=>{if((e.target===s&&!(k==='acct'&&!S.hero))||e.target.closest('[data-close]'))closeSheet()});document.body.appendChild(s)}
+function closeSheet(){const s=$('scrim');if(s)s.remove();sheetKind=null;chatReply=null}
+function refreshSheet(){if(!sheetKind||!VIEWS[sheetKind])return;const sh=document.querySelector('#scrim .sheet');if(!sh)return;const h=sheetHTML(VIEWS[sheetKind]());if(sh._h!==h){const st=sh.scrollTop;sh.innerHTML=h;sh._h=h;sh.scrollTop=st}}
+const rows=items=>items.map(x=>`<div><span>${x.n}</span><span>${fmt(x.v)} xu</span></div>`).join('');
+const evRows=ev=>ev.map(x=>`<div class="neg"><span>${x.n}</span><span>${x.t||'−'+fmt(x.v)+' xu'}</span></div>`).join('');
+function payBtn(){const t=owed();return t?`<button class="btn navy big" data-a="payBills" ${S.coins<t?'disabled':''}><span>${S.coins<t?'Chưa đủ xu · cần '+fmt(t):'Nộp '+fmt(t)+' xu'}</span></button><button class="alt" data-close>Để sau</button>`:`<button class="btn big" data-close><span>Tiếp tục</span></button>`}
+function showDay(r){
+  openSheet('day',`<h2>Hết ngày ${r.D} — chốt sổ</h2><p>Doanh thu ${fmt(r.rev)} xu · ${r.served} khách mua · ${r.lost} khách bỏ về. Nộp trước khi hết ngày ${S.day}, quá hạn sẽ bị cưỡng chế thu kèm phạt 30%.</p>
+  ${r.inc.length?`<div class="bill"><h4>Thu thêm</h4>${rows(r.inc)}</div>`:''}
+  ${r.ev.length?`<div class="bill"><h4>Phát sinh</h4>${evRows(r.ev)}</div>`:''}
+  ${r.items.length?`<div class="bill"><h4>Chi phí ngày ${r.D}</h4>${rows(r.items)}<div><span>Tổng cần nộp</span><span>${fmt(owed())} xu</span></div></div>`:''}${payBtn()}`)}
+function showBills(){if(!S.bills.length)return;
+  openSheet('bills',`<h2>Thuế & hóa đơn</h2><p>Hạn chót: hết ngày ${S.day}. Quá hạn bị cưỡng chế thu, phạt 30%, trừ 10 uy tín. Nộp đúng hạn 3 ngày liền được thưởng 50 xu.</p>
+  ${S.bills.map(b=>`<div class="bill"><h4>Ngày ${b.day}</h4>${rows(b.items)}<div><span>Cộng</span><span>${fmt(billSum(b))} xu</span></div></div>`).join('')}${payBtn()}`)}
+
+/* =================== CỘT MỐC CUỘC ĐỜI =================== */
+const ADVICE={C:['Con chọn đi xa, ra biển lớn. Con cần <b>trau dồi kiến thức</b>: ngoại ngữ, tiêu chuẩn chất lượng, thủ tục hải quan. Cần <b>sự kiên nhẫn</b>, vì một chuyến tàu đi mấy ngày mới về tiền. Và giữ <b>chữ tín</b>: giao đúng hạn, đúng chất lượng thì đối tác mới quay lại.'],
+  A:['Con chọn phủ chuỗi khắp tỉnh thành. Con cần <b>hiểu mạng lưới</b>: hàng đi từ đâu, tới đâu, mất bao lâu, thiếu một chuyến là cả chi nhánh đứng. Và hiểu <b>đặc tính từng vùng ở Việt Nam</b>: Huế khác Cần Thơ, Hà Nội khác Sài Gòn, mỗi nơi một khẩu vị, một nhịp sống.'],
+  B:['Con chọn làm lớn từ trang trại tới cửa hàng. Quy mô càng tăng, con càng cần <b>kỹ năng quản lý</b>: con người, quy trình, chi phí. Đừng bao giờ lơ là <b>vệ sinh và rác thải</b>, một lần sơ suất là mất uy tín cả năm trời.']};
+function lifeHTML(){const nm=esc(S.name||'con'),L1=[[true,'Nhận 50 xu và mảnh đất nhỏ ba mẹ để lại'],...stepsL1(),[pathOK(),'Đạt cấp '+PATH_LV+', mở 3 hướng kinh doanh']];
+  const list=(arr,owned=true)=>{const done=arr.filter(x=>x[0]).length,cur=owned?arr.findIndex(x=>!x[0]):-1;
+    return `<div class="ms"><div class="ln"><b style="height:${arr.length>1?Math.min(100,Math.max(0,(done-.5)/(arr.length-1)*100)):0}%"></b></div>${arr.map((x,i)=>`<div class="mn ${x[0]?'ok':i===cur?'now':'off'}" style="--i:${i}"><span class="dt">${x[0]?ic('i-check'):i+1}</span><b>${x[1]}</b><small>${x[0]?'Đã đạt':i===cur?'Cột mốc tiếp theo':'Phía trước'}</small></div>`).join('')}</div>`};
+  const n1=L1.filter(x=>x[0]).length,tot=L1.length,pts=[[20,92],[70,70],[120,86],[170,60],[220,76],[262,48]];
+  const cur=Math.min(n1,pts.length-1),[hx,hy]=pts[cur];
+  const banner=`<div class="lifeban"><svg viewBox="0 0 360 120" aria-hidden="true"><circle class="sunr" cx="318" cy="30" r="16" fill="#ffd66b"/>
+    <path d="M0 112 Q 90 86 180 104 T 360 96 V120 H0z" fill="#a9d97a"/><path class="road-d" d="M${pts.map(p=>p.join(' ')).join(' L')} L 300 40 M300 40 L 340 16 M300 40 L 344 40 M300 40 L 340 64" fill="none" stroke="#ff7f32" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="900"/>
+    ${pts.map((p,i)=>`<circle class="flag" style="animation-delay:${.3+i*.25}s" cx="${p[0]}" cy="${p[1]}" r="7" fill="${i<n1?'#42be65':'#fff'}" stroke="#16264a" stroke-width="2"/>`).join('')}
+    ${[['C',340,16],['A',344,40],['B',340,64]].map(([k,x,y],i)=>`<g class="flag" style="animation-delay:${1.9+i*.15}s"><rect x="${x-2}" y="${y-16}" width="3" height="18" fill="#16264a"/><path d="M${x+1} ${y-16} h12 l-4 5 l4 5 h-12z" fill="${PATHS[k].col}" opacity="${has(k)?1:.45}"/></g>`).join('')}
+    <g class="hopper"><circle cx="${hx}" cy="${hy-16}" r="7" fill="#f4c7a1"/><path d="M${hx-7} ${hy-18}c0-6 3-8 7-8s7 2 7 8c-2-2-4-3-7-3s-5 1-7 3z" fill="${S.hero==='boy'?'#2b2b2b':'#3b2a20'}"/><rect x="${hx-6}" y="${hy-9}" width="12" height="9" rx="3" fill="#ff7f32"/></g></svg></div>`;
+  return `${back('letter','Lá thư')}<h2>Cột mốc cuộc đời của ${nm}</h2><p>Mỗi cột mốc con đi qua, ba mẹ đều dõi theo. Chặng đầu là tiệm trà sữa nhỏ. Tới cấp ${PATH_LV}, con chọn hướng đi của riêng mình.</p>${banner}
+  <div class="stage"><span style="background:var(--navy)">Chặng 1</span><b>Khởi nghiệp · ${n1}/${tot}</b></div>${list(L1)}
+  <div class="stage"><span style="background:var(--brand)">Chặng 2</span><b>Ba ngã rẽ · ${pathOK()?'đã mở':'mở ở cấp '+PATH_LV}</b></div>
+  ${ORDER.map(k=>{const P=PATHS[k],[a,b]=prog(k);return `<div class="stage"><span style="background:${P.col}">Hướng ${P.no}</span><b>${P.n} · ${a}/${b}</b></div><div class="advice">${ADVICE[k][0]}<small>Ba mẹ dặn</small></div>${list(stepsOf(k),has(k))}`}).join('')}
+  <button class="btn big" data-close><span>Con đi tiếp đây</span></button><button class="linkbtn" data-sheet="gift">Quà đổi được bằng xu</button>`}
+
+/* =================== TÀI KHOẢN =================== */
+const heroSvg=g=>`<svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="46" fill="#fff3e6"/><path d="M20 96c0-20 12-32 28-32s28 12 28 32z" fill="#fff"/><path d="M32 96V70h32v26z" fill="#ff7f32"/><circle cx="48" cy="42" r="20" fill="${g?'#f4c7a1':'#e8b48a'}"/><path d="M27 40c0-14 9-21 21-21s21 7 21 21c-6-6-13-8-21-8s-15 2-21 8z" fill="${g?'#3b2a20':'#2b2b2b'}"/>${g?'<circle cx="70" cy="30" r="8" fill="#3b2a20"/><circle cx="66" cy="24" r="4" fill="#ff7f32"/>':''}<circle cx="41" cy="44" r="2.4" fill="#16264a"/><circle cx="55" cy="44" r="2.4" fill="#16264a"/><circle cx="36" cy="51" r="3" fill="#f9a8a0"/><circle cx="60" cy="51" r="3" fill="#f9a8a0"/></svg>`;
+let pickHero='girl';
+function acctForm(first){pickHero=S.hero||'girl';return `<label class="fld"><span>Tên của bạn</span><input id="fName" maxlength="20" placeholder="Ví dụ: Minh Tâm" value="${esc(S.name)}"></label>
+  <label class="fld"><span>Tên thương hiệu · hiện trên Trà sữa, Gà rán và Đồn điền</span><input id="fShop" maxlength="22" placeholder="Jenny" value="${esc(S.shopName)}"></label>
+  <div class="hero2"><button data-pick="girl" class="${pickHero==='girl'?'on':''}">${heroSvg(1)}Cô chủ</button><button data-pick="boy" class="${pickHero==='boy'?'on':''}">${heroSvg(0)}Cậu chủ</button></div>
+  <button class="btn big" data-a="saveAcct"><span>${first?'Bắt đầu chơi':'Lưu thay đổi'}</span></button>`}
+function intro(){openSheet('acct',`<h2>Tạo tài khoản chủ tiệm</h2><p>Bắt đầu từ mảnh vườn: trồng trà, chặt mía, vắt sữa bò, rồi xây tiệm trà sữa và mở rộng ra 3 hướng kinh doanh. Mỗi ngày phải nộp thuế, lương, BHXH và mặt bằng. Tích 2.000 xu đổi mã freeship đặt đồ ăn thật.</p>${card('i-gift','Quà khởi nghiệp: '+START_COINS+' xu','Vốn đầu tiên để bạn mua thêm luống trà, ruộng mía','')}${acctForm(true)}<p class="note">Chạm vào luống trà, con bò hoặc quầy để nhân vật đi tới làm việc. Kéo để di chuyển, cuộn hoặc chụm hai ngón để phóng to.</p>`)}
+function acctSheet(){const others=profiles.filter(p=>p.id!==PID);
+  openSheet('acct',`<h2>Tài khoản</h2><p>${CLOUD.on?'Tiến độ đang lưu vào tài khoản Claude của bạn, mở trên máy khác vẫn còn.':CLOUD.tried?'Chưa kết nối được lưu trữ đám mây: tiến độ chỉ lưu trên trình duyệt này.':'Đang kết nối lưu trữ…'}</p>
+  ${acctForm(false)}
+  <h3 class="sec">Tiến độ của bạn</h3><div class="bill"><div><span>Cấp · điểm</span><span>Lv ${lvl()} · ${fmt(S.xp)}</span></div><div><span>Ngày trong game</span><span>${S.day}</span></div><div><span>Món đã bán</span><span>${fmt(S.cups)}</span></div><div><span>Hướng đang làm</span><span>${ORDER.filter(has).map(k=>'H'+PATHS[k].no).join(', ')||'chưa có'}</span></div></div>
+  ${CLOUD.on?`<h3 class="sec">Bảng xếp hạng chủ tiệm</h3><div id="lbList"><p class="note" style="text-align:left">Đang tải…</p></div>`:''}
+  <h3 class="sec">Tài khoản khác trên máy này</h3>${others.map(p=>`<div class="lbrow"><span class="nm"><b>${esc(p.name)}</b><br>${esc(p.shop)} · Lv ${p.lv} · ngày ${p.day}</span><button class="btn navy" data-a="switchAcct" data-k="${esc(p.id)}"><span>Vào</span></button></div>`).join('')||'<p class="note" style="text-align:left">Chưa có.</p>'}
+  <button class="btn navy big" data-a="newAcct" style="margin-top:8px"><span>Tạo tài khoản mới</span></button>`);
+  if(CLOUD.on)loadBoard()}
+function saveAcct(){const n=($('fName')?.value||'').trim().slice(0,20),s=($('fShop')?.value||'').trim().slice(0,22);
+  if(!n)return toast('Nhập tên của bạn nhé');const first=!S.hero;S.name=n;S.shopName=(s.replace(/^\s*trà sữa\s+/i,'').slice(0,14)||'Jenny');const hc=S.hero!==pickHero;S.hero=pickHero;
+  if(hc||first)buildHero();refreshSign();save();closeSheet();if(first)openSheet('letter');else toast('Đã lưu. Bảng hiệu: Trà sữa, Gà rán, Đồn điền '+brand());mark()}
+function switchTo(id){save();lsSet(AKEY,id);try{location.reload()}catch(e){toast('Hãy tải lại trang để đổi tài khoản')}}
+function newAcct(){save();const id='p'+Date.now().toString(36);lsSet(AKEY,id);try{location.reload()}catch(e){toast('Hãy tải lại trang')}}
+
+/* ---- lưu đám mây (db của artifact) ---- */
+const CLOUD={on:false,tried:false,db:null,uid:null,lastJ:'',lastB:'',busy:false};
+async function cloudInit(){try{const cl=window.claude;if(!cl||!cl.use){CLOUD.tried=true;return}
+  const db=await cl.use('db'),user=await cl.use('user');if(!db||!user){CLOUD.tried=true;return}
+  const uid=await user.id();if(!uid){CLOUD.tried=true;return}
+  CLOUD.db=db;CLOUD.uid=uid;CLOUD.on=true;CLOUD.tried=true;
+  const snap=await db.doc('data/users/'+uid+'/save-'+PID).get();
+  if(snap.exists){const d=snap.data();if(d&&d.state&&d.ts>(S.last||0)+5000){let C=null;try{C=JSON.parse(d.state)}catch(e){}
+    if(C&&C.plots)openSheet('cloud',`<h2>Tìm thấy tiến độ trên tài khoản</h2><p>Bản lưu trên tài khoản Claude mới hơn bản trên máy này.</p><div class="bill"><div><span>Tên · tiệm</span><span>${esc(C.name||'')} · ${esc(C.shopName||'')}</span></div><div><span>Ngày · điểm</span><span>${C.day} · ${fmt(C.xp||0)}</span></div></div><button class="btn big" data-a="useCloud"><span>Tải tiến độ từ tài khoản</span></button><button class="alt" data-close>Giữ bản trên máy này</button>`),CLOUD.pending=C}}
+  mark()}catch(e){CLOUD.tried=true}}
+async function cloudSave(){if(!CLOUD.on||CLOUD.busy||!S.hero)return;const j=JSON.stringify(S);if(j===CLOUD.lastJ)return;CLOUD.busy=true;
+  try{await CLOUD.db.doc('data/users/'+CLOUD.uid+'/save-'+PID).set({ts:Date.now(),state:j});CLOUD.lastJ=j;
+    const b={name:S.name||'Chủ tiệm',shop:S.shopName,xp:Math.floor(S.xp),lv:lvl(),day:S.day,cups:S.cups,paths:ORDER.filter(has).map(k=>PATHS[k].no).join(','),ts:Date.now()},bj=JSON.stringify({...b,ts:0});
+    if(bj!==CLOUD.lastB){await CLOUD.db.doc('players/'+CLOUD.uid).set(b);CLOUD.lastB=bj}}catch(e){}CLOUD.busy=false}
+async function loadBoard(){const el=()=>$('lbList');try{const q=await CLOUD.db.collection('players').orderBy('xp','desc').limit(20).get();if(!el())return;
+  el().innerHTML=q.docs.length?q.docs.map((d,i)=>{const p=d.data();return `<div class="lbrow"><span class="rk">${i+1}</span><span class="nm"><b>${esc(p.name)}</b><br>${esc(p.shop)} · ngày ${esc(p.day)}${p.paths?' · H'+esc(p.paths):''}</span><span class="xp">${fmt(+p.xp||0)} điểm</span></div>`}).join(''):'<p class="note" style="text-align:left">Chưa có ai.</p>'}catch(e){if(el())el().innerHTML='<p class="note" style="text-align:left">Chưa tải được bảng xếp hạng.</p>'}}
+
+document.addEventListener('click',e=>{
+  const pk=e.target.closest('[data-pick]');if(pk){pickHero=pk.dataset.pick;document.querySelectorAll('[data-pick]').forEach(b=>b.classList.toggle('on',b===pk));return}
+  const cp=e.target.closest('[data-copy]');if(cp){try{navigator.clipboard.writeText(cp.dataset.copy).then(()=>toast('Đã chép mã '+cp.dataset.copy),()=>toast('Không chép được — hãy ghi lại mã'))}catch(err){toast('Không chép được — hãy ghi lại mã')}return}
+  const c=e.target.closest('[data-cam]');if(c){closeSheet();focus(c.dataset.cam);return}
+  if(e.target.closest('#goal')){openSheet('journey');return}
+  const sb=e.target.closest('[data-sheet]');if(sb){chatReply=null;openSheet(sb.dataset.sheet);return}
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,k=b.dataset.k,i=+b.dataset.i;
+  if(!S.hero&&a!=='saveAcct')return;
+  ({sell:()=>sell(k,i),plot:()=>ACT.plot(k),hire:()=>ACT.hire(k),claim:()=>ACT.claim(i),openBills:showBills,payBills,redeem,
+    editOn:()=>{closeSheet();setEdit(true)},editOff:()=>setEdit(false),land:()=>buyLand(k),branch:()=>openBranch(i),offer:()=>acceptOffer(i),
+    deliver:()=>{deliver();closeSheet();focus('lC')},fac:()=>{S.ex.on=!S.ex.on},shop:ACT.shop,cow:ACT.cow,c2:ACT.c2,
+    ans:()=>answer(i),talkTo:()=>{chatId=k;chatReply=null;openSheet('talk')},reply:()=>talk(chatId,i),lotBuy:buyLot,goPleiku:()=>{closeSheet();focus('pleiku')},machine:buyMachine,cert:()=>buyCert(k),whole:()=>{S.ex.wholesale=!S.ex.wholesale},
+    bigTake:()=>acceptBig(k),bigGo:()=>{deliverBig(i);closeSheet();focus('lC')},
+    hen:buyHen,chicks:buyChicks,svc:()=>{S.ff.svc=!S.ff.svc;toast(S.ff.svc?'Đã thuê dịch vụ thu gom rác':'Đã ngừng dịch vụ — nhớ tự dọn rác')},store:openStore,
+    pluck:()=>{if(!S.ff.pluck&&buy(PLUCK_COST)){S.ff.pluck=true;toast('Đã lắp dây chuyền sơ chế tự động')}},frym:()=>{if(!S.ff.fryM&&buy(FRYM_COST)){S.ff.fryM=true;toast('Đã lắp nồi chiên công nghiệp')}},
+    goTrash:()=>{focus('lB');heroDo([trash3.x,trash3.z+1],Math.PI,()=>clean())},
+    sellPathAsk:()=>sellAsk(k),sellPath:()=>sellPath(k),sellBranch:()=>sellBranch(i),sellLot,sellPlot:()=>sellPlot(S.plots.length-1),sellCow,
+    buyItem:()=>buyItem(k,i||1),buyCombo:()=>buyCombo(k),goMarket:()=>{closeSheet();focus('market');openSheet('market')},
+    life:()=>openSheet('life',lifeHTML()),
+    acct:acctSheet,saveAcct,switchAcct:()=>switchTo(k),newAcct,useCloud:()=>{if(CLOUD.pending){S=normalize(CLOUD.pending);lsSet(keyOf(PID),JSON.stringify(S));try{location.reload()}catch(e){}}}}[a]||(()=>{}))();
+  mark()});
+$('hMe').addEventListener('click',e=>{e.stopPropagation();S.hero?acctSheet():intro()});
+
+/* =================== VẮNG MẶT =================== */
+function offline(){const raw=(Date.now()-S.last)/1000;if(raw<30||!S.hero)return null;
+  const sec=Math.min(raw,OFF_MAX*DAY_LEN),full=Math.min(sec,FULL_DAYS*DAY_LEN),eff=full+Math.max(0,sec-full)*.5,g={},add=(k,n)=>{if(n>0){g[k]=(g[k]||0)+n;S.inv[k]+=n}};
+  if(S.staff.farmer)S.plots.forEach(p=>add(CROPS[p.c].give,Math.floor(eff/(CROPS[p.c].grow+3))));
+  if(S.staff.milker){add('milk',Math.floor(eff/(COW_T+3))*S.cows.length);if(has('B'))add('egg',Math.floor(eff/(eggT()+3)))}
+  if(has('B')){const grown=S.ff.chicks.filter(a=>a+sec>=GROW_T).length;S.ff.chicks=S.ff.chicks.filter(a=>a+sec<GROW_T).map(a=>a+sec);add('live',grown);
+    if(S.staff.butcher){const n=Math.min(S.inv.live,Math.floor(eff/(S.ff.pluck?2:5))*S.staff.butcher);S.inv.live-=n;add('chick',n)}
+    if(S.staff.fryer&&S.ff.store){const n=Math.min(S.inv.chick,Math.floor(eff/(S.ff.fryM?1.6:4))*S.staff.fryer);S.inv.chick-=n;add('fc',n)}
+    S.ff.waste=Math.min(120,Math.max(0,S.ff.waste+sec*birds()*.02-(S.ff.svc?sec*1.2:0)))}
+  if(has('C')){add('tea',Math.floor(Math.min(S.staff.worker,S.ex.lots*6)*eff/LEAF_T));if(S.ex.on){const n=Math.min(Math.floor(S.inv.tea/FAC_IN),Math.floor(eff/(S.ex.machine?2.5:10)));S.inv.tea-=n*FAC_IN;add('dry',n)}}
+  let cups=0,rev=0;const sellAt=(at,cap)=>{const ms=menuOn(at).sort((a,b)=>MENU[b].price-MENU[a].price);for(const o of ms){while(cap>0&&canMake(o)){for(const [k,v] of Object.entries(MENU[o].need))S.inv[k]-=v;cap--;cups++;rev+=MENU[o].price}}};
+  if(S.shop&&S.staff.cashier)sellAt('shop',Math.floor(eff/8)*S.staff.cashier);if(S.ff.store&&S.staff.ffcashier)sellAt('store',Math.floor(eff/8));
+  S.coins+=rev;S.cups+=cups;S.ds.earned+=rev;
+  let left=S.t+sec,days=0;while(left>=DAY_LEN&&days<OFF_MAX){days++;left-=DAY_LEN}
+  const reps=[];if(days){for(let i=0;i<days;i++){S.ds.rev+=Math.round(rev/days);reps.push(closeDay(false))}S.t=Math.min(left,DAY_LEN*.5)}else{S.t=left;S.ds.rev+=rev}
+  const gotN=Object.values(g).reduce((a,b)=>a+b,0);if(!gotN&&!cups&&!days)return null;
+  const ev=reps.flatMap(r=>r.ev),inc=reps.flatMap(r=>r.inc),cost=reps.reduce((a,r)=>a+r.items.reduce((x,y)=>x+y.v,0),0),slow=sec>FULL_DAYS*DAY_LEN;
+  return `<h2>Trong lúc bạn vắng ${raw<5400?Math.round(raw/60)+' phút':Math.round(raw/3600)+' giờ'}</h2><p>${days?days+' ngày trong game đã trôi qua'+(raw>OFF_MAX*DAY_LEN?' (bản thử tính tối đa '+OFF_MAX+' ngày)':'')+'. ':''}${slow?'3 ngày đầu nhân viên làm đủ 100%, sau đó thiếu chủ nên năng suất giảm còn 50%.':'Nhân viên vẫn làm đủ 100% — vắng quá 3 ngày năng suất mới giảm còn 50%.'} Chi phí thì vẫn chạy đủ.</p>
+  <div class="bill"><h4>Thu</h4><div><span>Thu hoạch, sản xuất</span><span>${Object.entries(g).map(([k,v])=>v+' '+ITEMS[k].n.toLowerCase()).join(', ')||'0'}</span></div><div><span>Món đã bán</span><span>${cups}</span></div><div><span>Tiền về két</span><span>+${fmt(rev)} xu</span></div>${rows(inc)}</div>
+  ${days?`<div class="bill"><h4>Chi</h4><div><span>Chi phí phát sinh ${days} ngày</span><span>${fmt(cost)} xu</span></div>${evRows(ev)}<div><span>${S.coins<0?'Đang nợ':'Két hiện có'}</span><span>${fmt(S.coins)} xu</span></div></div>`:''}
+  ${owed()?payBtn():'<button class="btn big" data-close><span>Vào tiệm</span></button>'}`}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();cloudSave()}else{const o=offline();if(o)openSheet('off',o);mark()}});
+
+/* =================== VÒNG LẶP =================== */
+const SKY=[[0,'#cfe0f5'],[.18,'#a8d8f0'],[.62,'#a8d8f0'],[.8,'#7f9fd8'],[1,'#3a5a9c']].map(([a,c])=>[a,new THREE.Color(c)]);
+const skyC=new THREE.Color();
+function sky(ph){let i=0;while(i<SKY.length-2&&ph>SKY[i+1][0])i++;const [a,c1]=SKY[i],[b,c2]=SKY[i+1];skyC.copy(c1).lerp(c2,Math.min(1,Math.max(0,(ph-a)/(b-a))));scene.background=skyC;
+  const night=Math.max(0,(ph-.7)/.3);sun.intensity=1.7-night*1.1;hemi.intensity=.95-night*.35;sun.color.setHSL(.1,.6+night*.3,.92-night*.15);
+  winMat.emissiveIntensity=night*1.2;lanMats.forEach(m=>m.emissiveIntensity=.15+night*1.6)}
+function job(a,key,dest,fn){resv[key]=a;a.busy=true;a.go(route(a,dest),()=>{a.face=Math.PI;a.P.work=.6;a.wait=.6;a.after=()=>{fn();resv[key]=null;a.busy=false}})}
+let truckT=20;
+function logic(dt){
+  S.t+=dt;for(const p of S.plots)if(p.t!==null)p.t=Math.min(p.t+dt,99);for(const w of S.cows)w.t=Math.min(w.t+dt,99);
+  if(has('C')){/* công nhân hái lá: mỗi người 1 lá mỗi LEAF_T giây, hiện +N trên đầu người đại diện */
+    const tot=Math.min(S.staff.worker,S.ex.lots*6),vis=staffA.worker.length;
+    staffA.worker.forEach((a,n)=>{const share=Math.floor(tot/vis)+(n<tot%vis?1:0);if(!share)return;a.leaf=(a.leaf||0)-dt;if(a.leaf<=0){a.leaf=LEAF_T;S.inv.tea+=share;S.ds.tea+=share;a.P.work=.5;flyAt(a.pos.clone().setY(2.3),'+'+share+' lá');mark()}});
+    const ft=S.ex.machine?2.5:10;if(S.ex.on&&S.inv.tea>=FAC_IN&&fac3){S.ex.fac+=dt;if(S.ex.fac>=ft){S.ex.fac=0;S.inv.tea-=FAC_IN;gainXp(2);got('dry',1,new THREE.Vector3(fac3.x,3.2,fac3.z))}}}
+  if(has('B')&&hut3){const f=S.ff;f.eggT=Math.min(f.eggT+dt,999);for(let i=f.chicks.length-1;i>=0;i--){f.chicks[i]+=dt;if(f.chicks[i]>=GROW_T){f.chicks.splice(i,1);S.inv.live++;S.ds.live++;mark()}}
+    f.waste=Math.min(120,Math.max(0,f.waste+dt*birds()*.02-(f.svc?dt*1.2:0)));
+    staffA.butcher.forEach(a=>{a.cd-=dt;if(a.cd<=0){a.cd=S.ff.pluck?2:5;if(butcher(true))a.P.work=.6}});
+    staffA.fryer.forEach(a=>{a.cd-=dt;if(a.cd<=0){a.cd=S.ff.fryM?1.6:4;if(fry(true))a.P.work=.6}})}
+  staffA.farmer.forEach(a=>{if(!a.idle()||a.busy)return;const i=S.plots.findIndex((p,k)=>!resv[k]&&(p.t===null||p.t>=CROPS[p.c].grow));
+    if(i<0||editMode){const rest=[-4.6+a.n*.9,6];if(a.pos.distanceTo(new THREE.Vector3(rest[0],0,rest[1]))>.3)a.go(route(a,rest));return}
+    job(a,i,standPlot(i),()=>harvest(i,true))});
+  staffA.milker.forEach(a=>{if(!a.idle()||a.busy)return;
+    const ci=S.cows.findIndex((w,k)=>w.t>=COW_T&&!resv['c'+k]);
+    if(ci>=0){cow3[ci].hold=6;job(a,'c'+ci,standCow(ci),()=>milk(ci,true));return}
+    if(has('B')&&pens3.length&&S.ff.eggT>=eggT()&&!resv.egg){job(a,'egg',standPen(0),()=>collectEggs(true));return}
+    const rest=a.n?[11,-4.2]:[2.8,-4];if(a.pos.distanceTo(new THREE.Vector3(rest[0],0,rest[1]))>.3)a.go(route(a,rest))});
+  staffA.worker.forEach(a=>{if(!a.idle())return;const L=lot3[Math.floor(Math.random()*Math.max(1,Math.min(4,S.ex.lots)))];a.wait=1+Math.random()*2;a.go([[L.x-2.2+Math.random()*4.4,L.z-2.2+Math.floor(Math.random()*5)*1.1+.55]])});
+  for(const ci of activeCtr()){
+    S.spawn[ci]-=dt;if(S.spawn[ci]<=0){if(S.q[ci].length<5){const r=Math.random,ms=menuOn(ci<2?'shop':'store');const o=ms.length>1&&r()<.45?ms[1+Math.floor(r()*(ms.length-1))]:ms[0];S.q[ci].push({id:S.nid++,s:Math.floor(r()*SHIRTS.length),h:Math.floor(r()*4),hat:r()<.3,p:26,max:26,o});mark()}S.spawn[ci]=4+Math.random()*4+(100-S.rep)/25}
+    for(const c of S.q[ci]){const a=custA.get(c.id);if(!a||a.arrived)c.p-=dt}
+    const gone=S.q[ci].filter(c=>c.p<=0);if(gone.length){S.q[ci]=S.q[ci].filter(c=>c.p>0);gone.forEach(c=>custLeave(c,false));S.ds.lost+=gone.length;S.rep=Math.max(0,S.rep-2*gone.length);mark()}
+    const ca=ci<2?staffA.cashier[ci]:staffA.ffcashier[0];if(ca){ca.cd-=dt;if(ca.cd<=0){ca.cd=3;const f=S.q[ci][0],fa=f&&custA.get(f.id);if(fa&&fa.arrived&&serve(ci,true))ca.P.work=.5}}}
+  truckT-=dt;if(truckT<=0){truckT=35;const k=['A','B','C'].filter(x=>has(x)&&(x!=='A'||S.branches.length)&&(x!=='C'||S.inv.dry>0||S.ex.wholesale));if(k.length)dispatch(k[Math.floor(Math.random()*k.length)])}
+  if(S.t>=DAY_LEN)endDay();
+}
+function sync3d(){
+  buildLandSigns();
+  for(let i=plot3.length;i<S.plots.length;i++)makePlot(i);
+  for(let i=cow3.length;i<S.cows.length;i++)makeCow(i);
+  shopG.visible=S.shop;siteG.visible=!S.shop;c2G.visible=S.counters>1;
+  for(const k of ['garden','C','A','B'])if(landG[k])landG[k].g.visible=!has(k);
+  for(const k of ORDER)if(has(k)&&!BUILT[k])buildPathK(k);
+  if(has('B')&&S.ff.store&&!storeG)buildStore();
+  if(pluckG)pluckG.visible=S.ff.pluck;if(bigFry)bigFry.visible=S.ff.fryM;if(machG)machG.visible=S.ex.machine;
+  lot3.forEach((l,k)=>{l.rows.visible=has('C')&&k<S.ex.lots;l.empty.visible=!(has('C')&&k<S.ex.lots)});
+  syncStaff();
+  for(const ci of activeCtr())S.q[ci].forEach((c,k)=>{let a=custA.get(c.id);const [sx,sz]=CTR[ci].slot(k);
+    if(!a){a=custAgent(c);custA.set(c.id,a);a.go([[sx+.9,9.4],[sx+.9,sz],[sx,sz]],()=>{a.arrived=true;a.face=Math.PI});a.slotK=k}
+    else if(a.arrived&&a.slotK!==k){a.slotK=k;a.go([[sx,sz]],()=>{a.face=Math.PI})}})}
+let last=performance.now(),acc=0,clock=0,saveT=0,cloudT=0;
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;clock+=dt;
+  if(S.hero)logic(dt);sync3d();
+  hero&&hero.update(dt);for(const k in staffA)staffA[k].forEach(a=>a.update(dt));custA.forEach(a=>a.update(dt));leaving.forEach(a=>a.update(dt));
+  cow3.forEach(c=>cowTick(c,dt));
+  ops.forEach(o=>{o.cd-=dt;if(o.cd<=0){o.cd=1.2+Math.random();o.P.work=.7}animP(o.P,false,dt)});
+  belts.forEach(b=>{b.t+=dt*.5;b.items.forEach((m,i)=>{const f=((b.t+i/b.items.length)%1);m.position.x=-b.len/2+f*b.len})});
+  const show=[Math.min(8,S.ff.hens),Math.min(8,S.ff.chicks.length+S.inv.live)];
+  chickens.forEach(c=>{c.g.visible=c.k<show[c.pen];if(!c.g.visible)return;c.t+=dt;if(c.pen===1)c.g.scale.setScalar(c.k<S.inv.live?1:.62);
+    if(!c.goal||c.goal.distanceTo(c.pos)<.05){if(Math.random()<dt*.6)c.goal=c.home.clone().add(new THREE.Vector3((Math.random()-.5)*1.8,0,(Math.random()-.5)*1.2))}
+    let mv=false;if(c.goal){const d=c.goal.clone().sub(c.pos),L=d.length();if(L>.05){c.pos.addScaledVector(d,Math.min(L,.7*dt)/L);c.g.rotation.y=Math.atan2(-d.z,d.x);mv=true}}
+    c.g.position.copy(c.pos);c.g.position.y=mv?Math.abs(Math.sin(c.t*14))*.04:0;c.h.rotation.z=mv?0:(Math.sin(c.t*3+c.home.x)>.6?-.7:0)});
+  wastePiles.forEach((w,k)=>w.visible=S.ff.waste>k*17+8);
+  for(let i=trucks.length-1;i>=0;i--)if(!truckTick(trucks[i],dt))trucks.splice(i,1);
+  ships.forEach(s=>{s.t+=dt;s.g.position.x+=dt*2.2;s.g.position.z+=dt*.8});for(let i=ships.length-1;i>=0;i--)if(ships[i].t>22){world.remove(ships[i].g);ships.splice(i,1)}
+  if(fac3&&S.ex.on&&S.inv.tea>=FAC_IN&&Math.random()<dt*3){const p=ball(.18,'#f1f3f5',fac3.chim.x,fac3.chim.y,fac3.chim.z,null,1);p.castShadow=false;puffs.push({m:p,t:0})}
+  for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.t+=dt;p.m.position.y+=dt*.8;p.m.position.x+=dt*.3;p.m.scale.setScalar(1+p.t*1.5);if(p.t>2.2){world.remove(p.m);puffs.splice(i,1)}}
+  plot3.forEach((p3,i)=>{const p=S.plots[i],c=CROPS[p.c],g=p.t===null?0:Math.min(1,p.t/c.grow);p3.cg.visible=p.t!==null;
+    if(p.c==='cane')p3.cg.scale.set(.6+.4*g,.12+.88*g,.6+.4*g);else p3.cg.scale.setScalar(.2+.8*g);
+    p3.cg.rotation.z=g>=1?Math.sin(clock*2.4+i)*.04:0;
+    const [x,z]=plotXZ(i),pos=new THREE.Vector3(x,(g>=1?(p.c==='cane'?2.7:1.6):1.1)+p3.g.position.y,z);
+    if(editMode){if(selPlot===i)L('p'+i,pos,'<span class="tag sell">Đã chọn</span>');return}
+    if(p.t===null)L('p'+i,pos,'<span class="tag o">Chạm để gieo</span>');else if(g>=1)L('p'+i,pos,`<div class="bub">${ic(ITEMS[c.give].ic)}</div>`);else growBar('p'+i,pos,g)});
+  cow3.forEach((c3,i)=>{const w=S.cows[i],pos=c3.pos.clone().setY(2.3);if(w.t>=COW_T)L('c'+i,pos,`<div class="bub">${ic('i-milk')}</div>`);else growBar('c'+i,pos,w.t/COW_T)});
+  for(const k in LANDS)if(!has(k)&&landG[k]){const Ld=LANDS[k],ok=Ld.need();L('ld'+k,new THREE.Vector3(Ld.x,2.6,Ld.z+Ld.d/2-.4),`<span class="tag ${ok&&S.coins>=Ld.cost?'sell':'o'}">${ok?'Mua đất · '+fmt(Ld.cost)+' xu':Ld.why}</span>`)}
+  if(has('B')&&pens3.length){const p0=new THREE.Vector3(pens3[0].x,2.4,pens3[0].z);if(S.ff.eggT>=eggT())L('pn0',p0,`<div class="bub">${ic('i-egg')}</div>`);else if(S.ff.hens)growBar('pn0',p0,S.ff.eggT/eggT());
+    L('pn1',new THREE.Vector3(pens3[1].x,2.4,pens3[1].z),`<span class="tag o">Gà con ${S.ff.chicks.length} · gà thịt ${S.inv.live}</span>`);
+    L('hut',new THREE.Vector3(hut3.x,2.4,hut3.z),S.inv.live?(S.staff.butcher?'<span class="tag">Đang sơ chế</span>':'<span class="tag sell">Chạm để sơ chế</span>'):'<span class="tag o">Chờ gà thịt</span>');
+    if(S.ff.waste>=40)L('trash',new THREE.Vector3(trash3.x,1.8,trash3.z),`<span class="tag ${S.ff.waste>=70?'sell':'o'}">Rác ${Math.round(S.ff.waste)}% · dọn</span>`)}
+  if(storeG)L('fry',new THREE.Vector3(FRY_AT[0],2.4,FRY_AT[1]-.4),S.staff.fryer?`<span class="tag">Đang chiên · ${S.inv.fc} miếng</span>`:S.inv.chick?'<span class="tag sell">Chạm để chiên</span>':`<span class="tag o">Gà rán ${S.inv.fc} · hết thịt</span>`);
+  if(fac3){const pos=new THREE.Vector3(fac3.x,3.3,fac3.z);if(!S.ex.on)L('fac',pos,'<span class="tag o">Xưởng tạm dừng</span>');else if(S.inv.tea<FAC_IN)L('fac',pos,'<span class="tag o">Chờ lá trà</span>');else growBar('fac',pos,S.ex.fac/(S.ex.machine?2.5:10))}
+  if(has('C')){lot3.forEach((l,k)=>{if(k===S.ex.lots)L('lp'+k,new THREE.Vector3(l.x,1.6,l.z),`<span class="tag sell">Mua lô ${k+1} · ${fmt(LOT_COST)} xu</span>`)});
+    if(S.ex.lots)L('plk',new THREE.Vector3(PLK.x+5.2,2.6,PLK.z+7.1),`<span class="tag">${S.staff.worker} công nhân · ~${S.staff.worker*30} lá/ngày</span>`)}
+  else L('plk',new THREE.Vector3(PLK.x+5.2,2.6,PLK.z+7.1),'<span class="tag o">Thuộc Hướng 1 · Xuất khẩu trà</span>');
+  trucks.forEach((t,i)=>{const w=t.pts[t.i];if(t.wait>0&&w&&w.txt)L('tk'+i,t.g.position.clone().setY(2.4),`<span class="tag sell">${w.txt}</span>`)});
+  const ord=has('B');
+  for(const ci of activeCtr())S.q[ci].forEach(c=>{const a=custA.get(c.id);if(a){const o=c.o||'ts';L('q'+c.id,a.pos.clone().setY(2.35),`<div class="lbc">${ord?`<div class="ord">${ic(MENU[o].ic)}${MENU[o].price}</div>`:''}${bar(c.p/c.max,1)}</div>`)}});
+  for(const ci of activeCtr()){const auto=ci<2?S.staff.cashier>ci:S.staff.ffcashier>0,C=CTR[ci];if(auto){L('k'+ci,new THREE.Vector3(C.stand[0],2.65,C.stand[1]),'<span class="tag">Bán tự động</span>');continue}
+    const q=S.q[ci],f=q[0]&&custA.get(q[0].id);if(f&&f.arrived){const o=q[0].o||'ts';L('k'+ci,new THREE.Vector3(C.x,1.9,C.z+.1),canMake(o)?`<span class="tag sell">Bán ${MENU[o].n.toLowerCase()}</span>`:'<span class="tag o">Thiếu nguyên liệu</span>')}}
+  if(!S.shop)L('site',new THREE.Vector3(6.5,2.2,-.6),`<span class="tag ${S.coins>=SHOP_COST?'sell':'o'}">Xây tiệm · ${SHOP_COST} xu</span>`);
+  if(hero)L('hero',hero.pos.clone().setY(2.55),`<span class="tag">${S.hero==='boy'?'Cậu chủ':'Cô chủ'}${S.name?' '+esc(S.name):''}</span>`);
+  staffA.farmer.forEach((a,i)=>L('sf'+i,a.pos.clone().setY(2.6),'<span class="tag o">Nông dân</span>'));
+  staffA.milker.forEach((a,i)=>L('sm'+i,a.pos.clone().setY(2.5),'<span class="tag o">Chăm trại</span>'));
+  for(const [k,el] of LB)if(!touched.has(k)){el.remove();LB.delete(k)}touched=new Set();
+  camT.lerp(camGoal,Math.min(1,dt*5));placeCam();sun.position.copy(camT).add(new THREE.Vector3(12,22,6));sun.target.position.copy(camT);
+  sky(S.t/DAY_LEN);
+  renderer.render(scene,camera);
+  acc+=dt;if(dirty||acc>.25){hud();refreshSheet();dirty=false;if(acc>.25)acc=0}
+  saveT+=dt;if(saveT>3){saveT=0;if(S.hero)save()}
+  cloudT+=dt;if(cloudT>20){cloudT=0;cloudSave()}xpFlush(dt);
+  requestAnimationFrame(frame)}
+
+resize();buildHero();placeCam();if(S.shop){camGoal.set(...FOC.shop);camT.copy(camGoal)}
+for(const k of ORDER)if(has(k))buildPathK(k);
+const off=offline();hud();
+requestAnimationFrame(t=>{last=t;frame(t);$('load').remove();
+  if(!S.hero)intro();else if(off)openSheet('off',off);else if(S.bills.length)showBills()});
+addEventListener('pagehide',()=>{if(S.hero)save();cloudSave()});
+setTimeout(cloudInit,300);
+
+</script>
+</body>
+</html>
