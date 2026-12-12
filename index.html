@@ -184,6 +184,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .hero2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.hero2 button{background:#fff;border:2px solid var(--line);border-radius:16px;padding:8px;font:800 15px Gilroy;display:flex;flex-direction:column;align-items:center}.hero2 button.on{border-color:var(--brand);background:var(--peach)}.hero2 svg{width:64px;height:64px}
 .lbrow{display:flex;align-items:center;gap:10px;padding:9px 12px;background:#fff;border-radius:12px;margin-bottom:6px;box-shadow:var(--sh);font:600 13px Gilroy}.lbrow b{font:800 14px Gilroy}.lbrow .rk{width:24px;font:800 15px Gilroy;color:var(--peach-ink)}.lbrow .nm{flex:1}.lbrow .xp{font:800 14px Gilroy;white-space:nowrap}
 .dim{opacity:.5;filter:grayscale(.6)}
+.warn{background:#fff;border-radius:18px;box-shadow:var(--sh);padding:14px 14px 6px;margin:4px 0 12px;border-left:6px solid #E5484D}
+.warn h4{font:800 16px/1.3 Gilroy;color:#C2261F;margin-bottom:8px}.warn .wi{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #f1ece6;opacity:.55}
+.warn .wi:first-of-type{border-top:0}.warn .wi.on{opacity:1}.warn .wi svg{width:22px;height:22px;flex:none;margin-top:2px}.warn .wi.on svg{color:#E5484D}
+.warn .wi b{display:block;font:800 14px/1.35 Gilroy;color:var(--ink)}.warn .wi.on b{color:#C2261F}.warn .wi span{display:block;font:500 13px/1.4 Gilroy;color:var(--muted)}
 .letter{background:#fffdf6;border-radius:18px;padding:20px 18px 18px;box-shadow:var(--sh);border-top:6px solid var(--brand);margin:4px 0 12px;background-image:repeating-linear-gradient(#fffdf6 0 29px,#f3ebe0 29px 30px)}
 .letter h3{font:800 22px/1.25 Gilroy;margin-bottom:10px}.letter p{font:500 16px/30px Gilroy;color:var(--ink);margin:0 0 8px}
 .letter ol{margin:0 0 8px 20px;padding:0}.letter li{font:500 16px/30px Gilroy;padding-left:4px}.letter li b{font-weight:800}
@@ -247,7 +251,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 <symbol id="i-gear" viewBox="0 0 30 30"><circle cx="15" cy="15" r="8" fill="none" stroke="#16264a" stroke-width="5" stroke-dasharray="4 2.3"/><circle cx="15" cy="15" r="6" fill="#c9d3e0" stroke="#16264a" stroke-width="2"/><circle cx="15" cy="15" r="2.5" fill="#16264a"/></symbol>
 <symbol id="i-check" viewBox="0 0 30 30"><path d="M6 16l6 6 12-14" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-letter" viewBox="0 0 30 30"><rect x="3" y="7" width="24" height="17" rx="2.5" fill="#fff" stroke="#16264a" stroke-width="1.7"/><path d="M4 9l11 8 11-8" fill="none" stroke="#16264a" stroke-width="1.7" stroke-linejoin="round"/><circle cx="23" cy="8" r="4.5" fill="#ff7f32"/></symbol>
-<symbol id="i-star" viewBox="0 0 30 30"><path d="M15 3l3.6 7.6L27 12l-6.2 5.8L22.4 26 15 21.8 7.6 26l1.6-8.2L3 12l8.4-1.4z" fill="#f2b632"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-star" viewBox="0 0 30 30"><path d="M15 3l3.6 7.6L27 12l-6.2 5.8L22.4 26 15 21.8 7.6 26l1.6-8.2L3 12l8.4-1.4z" fill="#f2b632"/></symbol>
 </defs></svg>
 
 <script type="module">
@@ -318,7 +322,7 @@ let profiles=[];try{profiles=JSON.parse(lsGet(PKEY))||[]}catch(e){}
 let PID=lsGet(AKEY)||'main';
 const keyOf=id=>'jj-save'+(id==='main'?'':'-'+id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const zeroDs=()=>{const d={served:0,earned:0,rev:0,lost:0,xp:0};for(const k in ITEMS)d[k]=0;return d};
+const zeroDs=()=>{const d={served:0,earned:0,rev:0,lost:0,xp:0,slow:0,miss:{}};for(const k in ITEMS)d[k]=0;return d};
 const freshEx=()=>({eng:0,quiz:null,fr:{},lots:0,machine:false,certs:{},wholesale:false,ships:[],bigs:[],shipped:0,shipCost:0,fac:0,on:true});
 const freshFf=()=>({hens:2,chicks:[],eggT:0,waste:0,svc:false,pluck:false,fryM:false,store:false});
 const START_COINS=50;
@@ -326,13 +330,13 @@ const fresh=()=>({coins:START_COINS,xp:0,rep:60,day:1,t:0,inv:{},name:'',shopNam
   plots:[{c:'tea',t:0,cell:3},{c:'tea',t:3,cell:4},{c:'cane',t:0,cell:5}],cows:[{t:4}],
   shop:false,counters:0,q:[[],[],[]],spawn:[2,4,3],staff:{},land:{},
   ds:zeroDs(),missions:[],bills:[],vouchers:[],lastFs:-99,streak:0,cups:0,last:Date.now(),hero:null,nid:1,
-  offers:[],contract:null,branches:[],ex:freshEx(),ff:freshFf()});
+  offers:[],contract:null,branches:[],ex:freshEx(),ff:freshFf(),tot:{},guide:{},yday:null,away:null});
 function normalize(S){
   const F=fresh();for(const k in F)if(S[k]===undefined)S[k]=F[k];
   S.ex={...freshEx(),...S.ex};S.ff={...freshFf(),...S.ff};
   if(S.path){S.land[S.path]=true;delete S.path}
   if(S.pens)delete S.pens;if(S.fac){S.ex.on=S.fac.on;delete S.fac}
-  for(const k in ITEMS)S.inv[k]=S.inv[k]||0;for(const k in STAFF)S.staff[k]=S.staff[k]||0;S.ds={...zeroDs(),...S.ds};
+  for(const k in ITEMS)S.inv[k]=S.inv[k]||0;for(const k in STAFF)S.staff[k]=S.staff[k]||0;S.ds={...zeroDs(),...S.ds};for(const k in ITEMS)S.tot[k]=S.tot[k]||0;
   while(S.q.length<3)S.q.push([]);while(S.spawn.length<3)S.spawn.push(3);delete S.tax;delete S.overdue;
   if(S.gridV!==2){S.plots.forEach((p,i)=>{const c=p.cell===undefined?Math.floor(i/3)*4+(i%3)+1:p.cell;p.cell=Math.floor(c/4)*COLS+(c%4)+2});S.gridV=2}
   if(!S.shopName||/^\s*(trà sữa\s*)?aha\s*$/i.test(S.shopName))S.shopName='Jenny';S.shopName=S.shopName.replace(/^\s*trà sữa\s+/i,'');
@@ -725,7 +729,7 @@ function earn(n){S.coins+=n;S.ds.earned+=n}
 let xpPend=0,xpT=0;
 function gainXp(n){const a=lvl();S.xp+=n;S.ds.xp=(S.ds.xp||0)+n;xpPend+=n;if(lvl()>a)toast('Lên cấp '+lvl()+'!'+(lvl()===PATH_LV?' Đã mở khóa 3 hướng kinh doanh.':' Nhiệm vụ ngày mai khó hơn, thưởng lớn hơn.'))}
 function xpFlush(dt){xpT-=dt;if(xpT>0||!xpPend)return;xpT=.7;const r=$('hLvBtn').getBoundingClientRect(),f=document.createElement('div');f.className='xpf';f.textContent='+'+xpPend+' điểm';f.style.left=(r.left+r.width/2-30)+'px';f.style.top=(r.bottom+2)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),900);xpPend=0}
-function got(k,n,pos,txt){S.inv[k]+=n;S.ds[k]+=n;if(pos)flyAt(pos,txt||'+'+n+' '+ITEMS[k].n.toLowerCase());mark()}
+function got(k,n,pos,txt){S.inv[k]+=n;S.ds[k]+=n;S.tot[k]=(S.tot[k]||0)+n;if(pos)flyAt(pos,txt||'+'+n+' '+ITEMS[k].n.toLowerCase());mark()}
 function harvest(i,auto){const p=S.plots[i],c=CROPS[p.c],[x,z]=plotXZ(i),pos=new THREE.Vector3(x,2.2,z);
   if(p.t===null){p.t=0;if(!auto)flyAt(pos,'Đã gieo');mark();return}
   if(p.t<c.grow){if(!auto)toast('Chưa tới lúc thu — còn '+Math.ceil(c.grow-p.t)+' giây');return}
@@ -760,6 +764,7 @@ const ACT={
   shop:()=>{if(S.shop)return;if(buy(SHOP_COST)){S.shop=true;S.counters=1;genMissions();closeSheet();focus('shop');toast('Tiệm trà sữa khai trương! Khách đang tới.')}},
   c2:()=>{if(S.counters>=2)return;if(!S.staff.cashier)return toast('Cần thuê nhân viên quầy 1 trước');if(buy(C2_COST)){S.counters=2;closeSheet();focus('shop');toast('Mở quầy số 2! Đạt cấp '+PATH_LV+' để mở 3 hướng kinh doanh.')}},
   hire:k=>{const s=STAFF[k];if(S.staff[k]>=s.max())return;if(buy(s.cost)){S.staff[k]++;toast('Đã thuê '+s.n.toLowerCase()+' · lương '+s.wage+' xu/ngày + BHXH')}},
+  guide:k=>{const g=GUIDE.find(x=>x[0]===k);if(!g||S.guide[k]||!gDone(g))return;S.guide[k]=true;earn(g[4]);gainXp(10);toast('Nhận '+g[4]+' xu · '+g[1]);mark()},
   claim:i=>{const m=S.missions[i];if(!m||m.ok||S.ds[m.k]<m.v)return;m.ok=true;earn(m.r);gainXp(10);toast('Nhận '+m.r+' xu thưởng');mark()}};
 function openBranch(i){if(S.branches.includes(i))return;if(buy(CITIES[i].cost)){S.branches.push(i);dispatch('A');toast('Khai trương chi nhánh '+CITIES[i].n+'!');gainXp(40)}}
 /* hướng 1 */
@@ -827,7 +832,7 @@ function dayCosts(rev){const w=wagesNow(),cows=S.cows.length,it=[];
 const billSum=b=>b.items.reduce((a,x)=>a+x.v,0);
 const owed=()=>S.bills.reduce((a,b)=>a+billSum(b),0);
 function closeDay(live){
-  const D=S.day,ev=[],inc=[];
+  const D=S.day,ev=[],inc=[];let quit='';
   if(has('A')&&S.branches.length){let tot=0;for(const i of S.branches){const c=CITIES[i];const ok=['tea','milk','cane'].every(k=>S.inv[k]>=BR.need);
       if(ok){['tea','milk','cane'].forEach(k=>S.inv[k]-=BR.need);tot+=c.rev}else{tot+=Math.round(c.rev*.3);ev.push({n:c.n+' thiếu nguyên liệu, chỉ đạt 30%',t:'−'+fmt(Math.round(c.rev*.7))+' xu'})}}
     earn(tot);S.ds.rev+=tot;inc.push({n:'Doanh thu '+S.branches.length+' chi nhánh',v:tot});if(live)dispatch('A')}
@@ -842,8 +847,8 @@ function closeDay(live){
   const late=S.bills.filter(b=>b.day<D);
   if(late.length){const base=late.reduce((a,b)=>a+billSum(b),0),fine=Math.round(base*FINE);S.coins-=base+fine;S.bills=S.bills.filter(b=>b.day>=D);S.rep=Math.max(0,S.rep-10);S.streak=0;
     ev.push({n:'Cưỡng chế thu hóa đơn quá hạn',v:base},{n:'Phạt chậm nộp 30%',v:fine},{n:'Uy tín tiệm',t:'−10'})}
-  if(S.coins<0){const ks=Object.keys(STAFF).filter(k=>S.staff[k]>0);if(ks.length){const k=ks[Math.floor(Math.random()*ks.length)];S.staff[k]--;ev.push({n:STAFF[k].n+' nghỉ việc vì tiệm nợ',t:'−1 người'})}}
-  const r={D,rev,served:S.ds.served,lost:S.ds.lost,items,ev,inc};
+  if(S.coins<0){const ks=Object.keys(STAFF).filter(k=>S.staff[k]>0);if(ks.length){const k=ks[Math.floor(Math.random()*ks.length)];S.staff[k]--;quit=STAFF[k].n;ev.push({n:STAFF[k].n+' nghỉ việc vì tiệm nợ',t:'−1 người'})}}
+  const r={D,rev,served:S.ds.served,lost:S.ds.lost,items,ev,inc};S.yday={D,lost:S.ds.lost,slow:S.ds.slow,miss:{...S.ds.miss},quit};
   S.day++;S.t=0;S.ds=zeroDs();genMissions();mark();return r}
 function endDay(){showDay(closeDay(true))}
 function payBills(){const t=owed();if(!t)return;if(S.coins<t)return toast('Chưa đủ xu — cần '+fmt(t)+' xu, bán thêm hàng rồi quay lại');
@@ -930,6 +935,42 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(2.4,Math.max(.4,zoom*(e.deltaY>0?.9:1.1)));camera.zoom=zoom;camera.updateProjectionMatrix()},{passive:false});
 
 /* =================== HÀNH TRÌNH (các hướng & tiến độ) =================== */
+const GUIDE=[
+ ['t10','Thu hoạch 10 lá trà','Bấm vào luống trà đã chín',()=>[S.tot.tea,10],10],
+ ['m5','Vắt 5 bình sữa bò','Bấm vào cô bò khi có biểu tượng sữa',()=>[S.tot.milk,5],10],
+ ['c5','Chặt 5 cây mía','Bấm vào ruộng mía đã chín',()=>[S.tot.cane,5],10],
+ ['shop','Thuê mặt bằng, mở tiệm trà sữa','Vào Xây & đất · cần '+SHOP_COST+' xu',()=>[S.shop?1:0,1],30],
+ ['cup10','Bán 10 ly trà sữa','Bấm vào quầy khi khách xếp hàng',()=>[S.cups,10],20],
+ ['t50','Thu hoạch 50 lá trà','Trồng thêm luống trà trong Xây & đất',()=>[S.tot.tea,50],20],
+ ['cash','Thuê 1 nhân viên đứng quầy','Vào Nhân viên · họ tự bán khi bạn bận',()=>[S.staff.cashier,1],30],
+ ['farm','Thuê 1 công nhân làm vườn','Vào Nhân viên · nông dân tự gặt và trồng lại',()=>[S.staff.farmer,1],30],
+ ['milk','Thuê người trông trại','Vào Nhân viên · tự vắt sữa bò',()=>[S.staff.milker,1],30],
+ ['cow2','Nuôi thêm 1 con bò','Vào Xây & đất · mua thêm bò sữa',()=>[S.cows.length,2],30],
+ ['tax3','Nộp thuế đúng hạn 3 ngày liền','Bấm Nộp ở Nhiệm vụ trước khi hết ngày',()=>[S.streak,3],40],
+ ['cup100','Bán 100 ly trà sữa','Nhân viên bán cũng được tính',()=>[S.cups,100],50],
+ ['c2','Mở quầy số 2','Vào Xây & đất · '+fmt(C2_COST)+' xu',()=>[S.counters,2],60],
+ ['lv','Đạt cấp '+PATH_LV,'Mọi việc đều cộng điểm · xem ở ô cấp trên cùng',()=>[lvl(),PATH_LV],80],
+ ['path','Chọn 1 hướng kinh doanh','Vào Hành trình · mua đất của hướng con chọn',()=>[curPath()?1:0,1],100]];
+const gDone=g=>{const [a,b]=g[3]();return (a||0)>=b};
+const guideReady=()=>GUIDE.filter(g=>!S.guide[g[0]]&&gDone(g)).length;
+function guideHTML(){const open=GUIDE.filter(g=>!S.guide[g[0]]),n=GUIDE.length-open.length;if(!open.length)return '';
+  return `<h3 class="sec">Nhiệm vụ dẫn đường <small>${n}/${GUIDE.length} · làm lần lượt</small></h3>`+open.slice(0,3).map((g,i)=>{const [a,b]=g[3](),v=Math.min(a||0,b),ok=v>=b;
+  return `<div class="card ${i&&!ok?'dim':''}"><div class="ic">${ic(ok?'i-star':'i-tax')}</div><div class="tx"><b>${g[1]}</b><span>${g[2]}</span>${b>1?`<div class="bar" style="margin:6px 0 2px"><b style="width:${v/b*100}%"></b></div><span>${fmt(v)}/${fmt(b)}</span> `:' '}<span class="chip">+${g[4]} xu</span></div>${btn('guide',ok?'Nhận':'Chưa xong',ok,`data-k="${g[0]}"`,'navy')}</div>`}).join('')}
+const MISS={ts:'Trồng thêm trà, mía, nuôi thêm bò, hoặc ra Chợ mua nguyên liệu',bm:'Nuôi gà mái lấy trứng, trồng thêm cà chua',gr:'Nuôi thêm gà thịt, thuê người làm thịt và đứng chiên',cb:'Nuôi thêm gà thịt, trồng thêm khoai tây'};
+function alerts(){const A=[],st=Object.keys(STAFF).reduce((a,k)=>a+S.staff[k],0),debt=owed();
+  if(st&&(S.coins<0||(debt&&S.coins<debt)))A.push({on:1,ic:'i-team',t:'Nhân viên sắp nghỉ vì chưa được trả tiền',d:S.coins<0?`Két đang âm ${fmt(-S.coins)} xu. Hết ngày ${S.day} mà vẫn âm, 1 người sẽ nghỉ việc.`:`Tiệm còn ${fmt(debt)} xu hóa đơn, hạn hết ngày ${S.day} (quá 1 ngày là cưỡng chế +30%). Không đủ tiền thì 1 người nghỉ việc.`});
+  else if(S.yday&&S.yday.quit)A.push({on:1,ic:'i-team',t:S.yday.quit+' đã nghỉ việc',d:'Hôm qua tiệm nợ lương. Trả đủ hóa đơn trước khi thuê lại.'});
+  else A.push({on:0,ic:'i-team',t:'Nhân viên nghỉ nếu không được trả tiền',d:'Hóa đơn quá hạn 1 ngày bị cưỡng chế +30%. Két âm thì mỗi ngày 1 người nghỉ.'});
+  if(S.away&&S.away.slow&&S.day-S.away.day<2)A.push({on:1,ic:'i-clock',t:`Con vắng ${fmt(S.away.days)} ngày, nhân viên làm chậm`,d:'Từ ngày thứ 4 thiếu chủ, nhân viên chỉ làm 50% hiệu suất. Ghé tiệm mỗi ngày nha con.'});
+  else A.push({on:0,ic:'i-clock',t:'Vắng quá 3 ngày, nhân viên chỉ làm 50%',d:'3 ngày đầu vẫn làm đủ. Chi phí thì vẫn chạy mỗi ngày.'});
+  const y=S.yday||{miss:{},slow:0},m={};for(const o in MENU)m[o]=(y.miss[o]||0)+(S.ds.miss[o]||0);const sl=(y.slow||0)+(S.ds.slow||0);
+  Object.keys(m).filter(o=>m[o]).forEach(o=>A.push({on:1,ic:MENU[o].ic,t:m[o]+' khách bỏ về vì không mua được '+MENU[o].n.toLowerCase(),d:'Thiếu nguyên liệu. '+MISS[o]+'.'}));
+  if(sl)A.push({on:1,ic:'i-cup',t:sl+' khách bỏ về vì chờ quá lâu',d:'Có hàng nhưng bán không kịp. Thuê thêm nhân viên quầy hoặc mở thêm quầy.'});
+  if(!Object.values(m).some(Boolean)&&!sl)A.push({on:0,ic:'i-cup',t:'Khách bỏ về nếu thiếu món hoặc chờ lâu',d:'Mỗi khách bỏ về trừ 2 uy tín. Uy tín thấp thì khách tới thưa hơn.'});
+  return A}
+const alertN=()=>alerts().filter(a=>a.on).length;
+function alertHTML(){const A=alerts().sort((a,b)=>b.on-a.on),n=A.filter(a=>a.on).length;
+  return `<div class="warn"><h4>${n?'Ba mẹ lo cho con · '+n+' cảnh báo':'Ba mẹ nhắc con'}</h4>${A.map(a=>`<div class="wi ${a.on?'on':''}">${ic(a.ic)}<div><b>${a.t}</b><span>${a.d}</span></div></div>`).join('')}</div>`}
 function stepsL1(){return [[S.shop,'Xây tiệm trà sữa'],[S.cups>=10,'Bán 10 ly đầu tiên'],[S.staff.cashier>0,'Thuê nhân viên quầy'],[S.staff.farmer>0,'Thuê nông dân'],[S.counters>=2,'Mở quầy số 2']]}
 function stepsOf(k){const met=Object.values(S.ex.fr).filter(x=>x.f>0).length,certN=Object.keys(S.ex.certs).length,f=S.ff;
   if(k==='C')return [[has('C'),'Mua đất, xây xưởng sấy trà','exp'],[engLv()>=1,'Học tiếng Anh thương mại','eng'],[met>0,'Kết bạn với đối tác nước ngoài','chat'],[S.ex.bigs.length>0||S.ex.shipped>1,'Nhận đơn hàng cỡ lớn','orders'],[S.ex.lots>0,'Mua đất nông nghiệp ở Pleiku, Gia Lai','pleiku'],[S.staff.worker>=6,'Thuê công nhân trồng trà diện rộng','pleiku'],[S.ex.wholesale,'Cung cấp sỉ trà toàn quốc','plant'],[S.ex.machine,'Đầu tư dây chuyền chuẩn quốc tế','plant'],[certN>=2,'Đạt chứng nhận, đóng chi phí tuân thủ','plant'],[S.ex.shipped>0,'Xuất tàu biển container','orders']];
@@ -967,9 +1008,9 @@ function hud(){
   const hn=editMode?`<div class="hint">${selPlot!==null?'Chạm vào ô trống (hoặc ô khác để đổi chỗ) để đặt luống này.':'Kéo một luống sang ô khác, hoặc chạm để chọn rồi chạm ô cần đặt. Hai luống sẽ đổi chỗ cho nhau.'}${has('garden')?'':' Muốn thêm ô: mua đất mở rộng vườn.'}</div>`:'';
   if($('hint')._h!==hn){$('hint').innerHTML=hn;$('hint')._h=hn}
   const ih=Object.keys(ITEMS).filter(itemOn).map(k=>`<div title="${ITEMS[k].n}">${ic(ITEMS[k].ic)}${S.inv[k]}</div>`).join('');if($('inv')._h!==ih){$('inv').innerHTML=ih;$('inv')._h=ih}
-  const todo=S.missions.filter(m=>!m.ok&&S.ds[m.k]>=m.v).length+(S.bills.length?1:0);
+  const todo=S.missions.filter(m=>!m.ok&&S.ds[m.k]>=m.v).length+(S.bills.length?1:0)+guideReady(),al=alertN();
   const D=[['store','Kho','i-box'],['build','Xây & đất','i-hammer'],['staff','Nhân viên','i-team'],['quest','Nhiệm vụ','i-tax'],['letter','Lá thư','i-letter']];
-  const dh=D.map(([k,n,i])=>`<button class="dk" data-sheet="${k}">${ic(i)}${n}${k==='quest'&&todo?`<span class="dot">${todo}</span>`:''}${k==='letter'&&(!S.letterRead||fsState().ok)?'<span class="dot">1</span>':''}</button>`).join('');if($('dock')._h!==dh){$('dock').innerHTML=dh;$('dock')._h=dh}
+  const dh=D.map(([k,n,i])=>`<button class="dk" data-sheet="${k}">${ic(i)}${n}${k==='quest'&&todo?`<span class="dot">${todo}</span>`:''}${k==='letter'&&(al||!S.letterRead||fsState().ok)?`<span class="dot">${al||1}</span>`:''}</button>`).join('');if($('dock')._h!==dh){$('dock').innerHTML=dh;$('dock')._h=dh}
 }
 const card=(icn,title,desc,chip,b,cls='')=>`<div class="card ${cls}"><div class="ic">${ic(icn)}</div><div class="tx"><b>${title}</b><span>${desc}</span>${chip?`<br><span class="chip">${chip}</span>`:''}</div>${b||''}</div>`;
 const btn=(a,lb,on,extra='',cls='')=>`<button class="btn ${cls}" data-a="${a}" ${extra} ${on?'':'disabled'}><span>${lb}</span></button>`;
@@ -996,7 +1037,7 @@ const VIEWS={
   <tr><td>Nhận thưởng 1 nhiệm vụ ngày</td><td>+10</td></tr><tr><td>Nộp đủ thuế & hóa đơn</td><td>+15</td></tr><tr><td>Mua đất, lắp dây chuyền chuẩn quốc tế</td><td>+50</td></tr>
   <tr><td>Mở chi nhánh, cửa hàng gà rán</td><td>+40</td></tr><tr><td>Lô đất Pleiku, chứng nhận, đổi quà</td><td>+30</td></tr><tr><td>Xuất tàu hàng (mỗi trà khô)</td><td>+4</td></tr></table>
   <h3 class="sec">Mốc cấp</h3><table class="xptab">${[2,3,4,5,6,7,8,9,10,12,15].map(l=>`<tr style="${l<=L?'opacity:.55':''}"><td>Cấp ${l}${l===PATH_LV?' · mở 3 hướng kinh doanh':''}</td><td style="color:var(--ink)">${fmt(xpFor(l))}</td></tr>`).join('')}</table>`},
- letter:()=>{S.letterRead=true;const nm=esc(S.name||'con');return `<div class="letter"><h3>Thư ba mẹ gửi ${nm}</h3>
+ letter:()=>{S.letterRead=true;const nm=esc(S.name||'con');return `${alertHTML()}<div class="letter"><h3>Thư ba mẹ gửi ${nm}</h3>
   <p>${nm} của ba mẹ,</p>
   <p>Con giờ đã lớn, tới lúc tự đứng trên đôi chân của mình rồi. Ba mẹ không có nhiều để cho con: <b>50 xu</b> bỏ túi, <b>một mảnh đất nhỏ</b> sau nhà, với một cô bò chỉ thích nhai cỏ. Phần còn lại là ở con.</p>
   <p>Không ai vẽ sẵn đường cho con đâu. Con cứ gieo luống trà đầu tiên, vắt bình sữa đầu tiên, rồi một ngày treo lên tấm biển <b>${esc(('Trà sữa '+brand()).toUpperCase())}</b>. Ba mẹ tin con làm được.</p>
@@ -1030,6 +1071,7 @@ const VIEWS={
   return card(s.ic,`${s.n} · ${S.staff[k]}/${mx}`,on?(mx?s.d:s.d+' · chưa mở'):'Thuộc Hướng '+PATHS[s.p].no+' · '+PATHS[s.p].short,`Lương ${s.wage} + BHXH ${Math.round(s.wage*BHXH)} xu/ngày`,on?btn('hire',full?(mx?'Đủ người':'Chưa mở'):fmt(s.cost)+' xu',!full&&S.coins>=s.cost,`data-k="${k}"`):'',on?'':'dim')}).join(''),
  quest:()=>`<h2>Nhiệm vụ ngày ${S.day}</h2><p>Đổi mới mỗi ngày. Nộp thuế và hóa đơn là bắt buộc.</p>
   ${S.bills.length?card('i-tax','Nộp thuế & hóa đơn',`Hạn: hết ngày ${S.day}. Quá hạn bị cưỡng chế +30%`,fmt(owed())+' xu',btn('openBills','Nộp',true,'','navy')):card('i-star','Không nợ hóa đơn',`Chuỗi nộp đúng hạn: ${S.streak} ngày · cứ 3 ngày thưởng 50 xu`)}
+  ${guideHTML()}<h3 class="sec">Nhiệm vụ hôm nay</h3>
   ${has('C')?card('i-book','Bài tiếng Anh hôm nay',S.ex.quiz&&S.ex.quiz.day===S.day&&S.ex.quiz.i>=3?'Đã học xong · mai học tiếp':'3 câu tiếng Anh thương mại','',`<button class="btn navy" data-sheet="eng"><span>Học</span></button>`):''}
   ${S.missions.map((m,i)=>{const v=Math.min(S.ds[m.k]||0,m.v),done=v>=m.v;return `<div class="card"><div class="ic">${ic(m.ok?'i-star':'i-tax')}</div><div class="tx"><b>${m.n} ${fmt(m.v)}</b><div class="bar" style="margin:6px 0 2px"><b style="width:${v/m.v*100}%"></b></div><span>${fmt(v)}/${fmt(m.v)}</span> <span class="chip">+${m.r} xu</span></div>${btn('claim',m.ok?'Đã nhận':'Nhận',done&&!m.ok,`data-i="${i}"`,'navy')}</div>`}).join('')}
   <h3 class="sec">Kế hoạch kinh doanh</h3>${pathOK()?'':`<div class="card"><div class="ic">${ic('i-star')}</div><div class="tx"><b>Mở 3 hướng kinh doanh khi đạt cấp ${PATH_LV}</b><span>Hiện cấp ${lvl()} · ${fmt(S.xp)}/${fmt(xpFor(PATH_LV))} điểm</span><div class="bar" style="margin-top:6px"><b style="width:${Math.min(100,S.xp/xpFor(PATH_LV)*100)}%"></b></div></div></div>`}${ORDER.map(k=>{const [a,b]=prog(k),nx=stepsOf(k).find(x=>!x[0]);return card(PATHS[k].ic,'Hướng '+PATHS[k].no+' · '+PATHS[k].short+' · '+a+'/'+b,has(k)?'Tiếp theo: '+(nx?nx[1]:'đã xong'):(!pathOK()?'Mở khi đạt cấp '+PATH_LV:curPath()?'Bạn đang theo Hướng '+PATHS[curPath()].no+' · chỉ chọn 1 hướng':'Chọn 1 trong 3 hướng · mua đất để bắt đầu'),'',`<button class="btn navy" data-sheet="${has(k)?'exp'+k:'journey'}"><span>Xem</span></button>`,has(k)?'':'dim')}).join('')}
@@ -1184,7 +1226,7 @@ document.addEventListener('click',e=>{
   const sb=e.target.closest('[data-sheet]');if(sb){chatReply=null;openSheet(sb.dataset.sheet);return}
   const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,k=b.dataset.k,i=+b.dataset.i;
   if(!S.hero&&a!=='saveAcct')return;
-  ({sell:()=>sell(k,i),plot:()=>ACT.plot(k),hire:()=>ACT.hire(k),claim:()=>ACT.claim(i),openBills:showBills,payBills,redeem,
+  ({sell:()=>sell(k,i),plot:()=>ACT.plot(k),hire:()=>ACT.hire(k),claim:()=>ACT.claim(i),guide:()=>ACT.guide(k),openBills:showBills,payBills,redeem,
     editOn:()=>{closeSheet();setEdit(true)},editOff:()=>setEdit(false),land:()=>buyLand(k),branch:()=>openBranch(i),offer:()=>acceptOffer(i),
     deliver:()=>{deliver();closeSheet();focus('lC')},fac:()=>{S.ex.on=!S.ex.on},shop:ACT.shop,cow:ACT.cow,c2:ACT.c2,
     ans:()=>answer(i),talkTo:()=>{chatId=k;chatReply=null;openSheet('talk')},reply:()=>talk(chatId,i),lotBuy:buyLot,goPleiku:()=>{closeSheet();focus('pleiku')},machine:buyMachine,cert:()=>buyCert(k),whole:()=>{S.ex.wholesale=!S.ex.wholesale},
@@ -1201,7 +1243,7 @@ $('hMe').addEventListener('click',e=>{e.stopPropagation();S.hero?acctSheet():int
 
 /* =================== VẮNG MẶT =================== */
 function offline(){const raw=(Date.now()-S.last)/1000;if(raw<30||!S.hero)return null;
-  const sec=Math.min(raw,OFF_MAX*DAY_LEN),full=Math.min(sec,FULL_DAYS*DAY_LEN),eff=full+Math.max(0,sec-full)*.5,g={},add=(k,n)=>{if(n>0){g[k]=(g[k]||0)+n;S.inv[k]+=n}};
+  const sec=Math.min(raw,OFF_MAX*DAY_LEN),full=Math.min(sec,FULL_DAYS*DAY_LEN),eff=full+Math.max(0,sec-full)*.5,g={},add=(k,n)=>{if(n>0){g[k]=(g[k]||0)+n;S.inv[k]+=n;S.tot[k]=(S.tot[k]||0)+n}};
   if(S.staff.farmer)S.plots.forEach(p=>add(CROPS[p.c].give,Math.floor(eff/(CROPS[p.c].grow+3))));
   if(S.staff.milker){add('milk',Math.floor(eff/(COW_T+3))*S.cows.length);if(has('B'))add('egg',Math.floor(eff/(eggT()+3)))}
   if(has('B')){const grown=S.ff.chicks.filter(a=>a+sec>=GROW_T).length;S.ff.chicks=S.ff.chicks.filter(a=>a+sec<GROW_T).map(a=>a+sec);add('live',grown);
@@ -1215,7 +1257,7 @@ function offline(){const raw=(Date.now()-S.last)/1000;if(raw<30||!S.hero)return 
   let left=S.t+sec,days=0;while(left>=DAY_LEN&&days<OFF_MAX){days++;left-=DAY_LEN}
   const reps=[];if(days){for(let i=0;i<days;i++){S.ds.rev+=Math.round(rev/days);reps.push(closeDay(false))}S.t=Math.min(left,DAY_LEN*.5)}else{S.t=left;S.ds.rev+=rev}
   const gotN=Object.values(g).reduce((a,b)=>a+b,0);if(!gotN&&!cups&&!days)return null;
-  const ev=reps.flatMap(r=>r.ev),inc=reps.flatMap(r=>r.inc),cost=reps.reduce((a,r)=>a+r.items.reduce((x,y)=>x+y.v,0),0),slow=sec>FULL_DAYS*DAY_LEN;
+  const ev=reps.flatMap(r=>r.ev),inc=reps.flatMap(r=>r.inc),cost=reps.reduce((a,r)=>a+r.items.reduce((x,y)=>x+y.v,0),0),slow=sec>FULL_DAYS*DAY_LEN;S.away={days:Math.round(sec/DAY_LEN*10)/10,slow,day:S.day};
   return `<h2>Trong lúc bạn vắng ${raw<5400?Math.round(raw/60)+' phút':Math.round(raw/3600)+' giờ'}</h2><p>${days?days+' ngày trong game đã trôi qua'+(raw>OFF_MAX*DAY_LEN?' (bản thử tính tối đa '+OFF_MAX+' ngày)':'')+'. ':''}${slow?'3 ngày đầu nhân viên làm đủ 100%, sau đó thiếu chủ nên năng suất giảm còn 50%.':'Nhân viên vẫn làm đủ 100% — vắng quá 3 ngày năng suất mới giảm còn 50%.'} Chi phí thì vẫn chạy đủ.</p>
   <div class="bill"><h4>Thu</h4><div><span>Thu hoạch, sản xuất</span><span>${Object.entries(g).map(([k,v])=>v+' '+ITEMS[k].n.toLowerCase()).join(', ')||'0'}</span></div><div><span>Món đã bán</span><span>${cups}</span></div><div><span>Tiền về két</span><span>+${fmt(rev)} xu</span></div>${rows(inc)}</div>
   ${days?`<div class="bill"><h4>Chi</h4><div><span>Chi phí phát sinh ${days} ngày</span><span>${fmt(cost)} xu</span></div>${evRows(ev)}<div><span>${S.coins<0?'Đang nợ':'Két hiện có'}</span><span>${fmt(S.coins)} xu</span></div></div>`:''}
@@ -1252,7 +1294,7 @@ function logic(dt){
   for(const ci of activeCtr()){
     S.spawn[ci]-=dt;if(S.spawn[ci]<=0){if(S.q[ci].length<5){const r=Math.random,ms=menuOn(ci<2?'shop':'store');const o=ms.length>1&&r()<.45?ms[1+Math.floor(r()*(ms.length-1))]:ms[0];S.q[ci].push({id:S.nid++,s:Math.floor(r()*SHIRTS.length),h:Math.floor(r()*4),hat:r()<.3,p:26,max:26,o});mark()}S.spawn[ci]=4+Math.random()*4+(100-S.rep)/25}
     for(const c of S.q[ci]){const a=custA.get(c.id);if(!a||a.arrived)c.p-=dt}
-    const gone=S.q[ci].filter(c=>c.p<=0);if(gone.length){S.q[ci]=S.q[ci].filter(c=>c.p>0);gone.forEach(c=>custLeave(c,false));S.ds.lost+=gone.length;S.rep=Math.max(0,S.rep-2*gone.length);mark()}
+    const gone=S.q[ci].filter(c=>c.p<=0);if(gone.length){S.q[ci]=S.q[ci].filter(c=>c.p>0);gone.forEach(c=>{custLeave(c,false);const o=c.o||'ts';if(canMake(o))S.ds.slow++;else S.ds.miss[o]=(S.ds.miss[o]||0)+1});S.ds.lost+=gone.length;S.rep=Math.max(0,S.rep-2*gone.length);mark()}
     const ca=ci<2?staffA.cashier[ci]:staffA.ffcashier[0];if(ca){ca.cd-=dt;if(ca.cd<=0){ca.cd=3;const f=S.q[ci][0],fa=f&&custA.get(f.id);if(fa&&fa.arrived&&serve(ci,true))ca.P.work=.5}}}
   truckT-=dt;if(truckT<=0){truckT=35;const k=['A','B','C'].filter(x=>has(x)&&(x!=='A'||S.branches.length)&&(x!=='C'||S.inv.dry>0||S.ex.wholesale));if(k.length)dispatch(k[Math.floor(Math.random()*k.length)])}
   if(S.t>=DAY_LEN)endDay();
